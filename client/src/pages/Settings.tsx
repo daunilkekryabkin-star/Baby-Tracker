@@ -184,6 +184,10 @@ export default function Settings() {
                   { cmd: "/diaper", desc: "Записать смену подгузника" },
                   { cmd: "/today", desc: "Сводка за сегодня" },
                   { cmd: "/stats", desc: "Статистика за неделю" },
+                  { cmd: "/share", desc: "Код для подключения второго родителя" },
+                  { cmd: "/join", desc: "Подключиться к ребёнку по коду" },
+                  { cmd: "/rename", desc: "Переименовать ребёнка" },
+                  { cmd: "/reset_day", desc: "Сбросить все записи за сегодня" },
                   { cmd: "/help", desc: "Список команд" },
                 ].map(({ cmd, desc }) => (
                   <div

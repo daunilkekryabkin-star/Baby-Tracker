@@ -128,6 +128,24 @@ export async function registerRoutes(
     });
   });
 
+  app.delete("/api/feedings/:id", async (req, res) => {
+    const deleted = await storage.deleteFeeding(Number(req.params.id));
+    if (!deleted) return res.status(404).json({ error: "Not found" });
+    res.json({ ok: true });
+  });
+
+  app.delete("/api/sleeps/:id", async (req, res) => {
+    const deleted = await storage.deleteSleep(Number(req.params.id));
+    if (!deleted) return res.status(404).json({ error: "Not found" });
+    res.json({ ok: true });
+  });
+
+  app.delete("/api/diapers/:id", async (req, res) => {
+    const deleted = await storage.deleteDiaper(Number(req.params.id));
+    if (!deleted) return res.status(404).json({ error: "Not found" });
+    res.json({ ok: true });
+  });
+
   app.get("/api/diapers", async (req, res) => {
     const babyId = Number(req.query.babyId);
     if (!babyId) return res.status(400).json({ error: "babyId required" });

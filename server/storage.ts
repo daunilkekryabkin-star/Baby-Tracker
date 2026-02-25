@@ -7,8 +7,9 @@ import {
   type Sleep, type InsertSleep,
   type Diaper, type InsertDiaper,
   type GrowthRecord, type InsertGrowthRecord,
+  type BabyMember, type InsertBabyMember,
   type User, type InsertUser,
-  babies, feedings, sleeps, diapers, growthRecords, users,
+  babies, feedings, sleeps, diapers, growthRecords, babyMembers, users,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -22,17 +23,27 @@ export interface IStorage {
   getFeeding(id: number): Promise<Feeding | undefined>;
   createFeeding(feeding: InsertFeeding): Promise<Feeding>;
   updateFeeding(id: number, feeding: Partial<InsertFeeding>): Promise<Feeding | undefined>;
+  deleteFeeding(id: number): Promise<boolean>;
+  deleteFeedingsByBabyAndDate(babyId: number, date: Date): Promise<number>;
 
   getSleeps(babyId: number, from?: Date, to?: Date): Promise<Sleep[]>;
   getSleep(id: number): Promise<Sleep | undefined>;
   createSleep(sleep: InsertSleep): Promise<Sleep>;
   updateSleep(id: number, sleep: Partial<InsertSleep>): Promise<Sleep | undefined>;
+  deleteSleep(id: number): Promise<boolean>;
+  deleteSleepsByBabyAndDate(babyId: number, date: Date): Promise<number>;
 
   getDiapers(babyId: number, from?: Date, to?: Date): Promise<Diaper[]>;
   createDiaper(diaper: InsertDiaper): Promise<Diaper>;
+  deleteDiaper(id: number): Promise<boolean>;
+  deleteDiapersByBabyAndDate(babyId: number, date: Date): Promise<number>;
 
   getGrowthRecords(babyId: number): Promise<GrowthRecord[]>;
   createGrowthRecord(record: InsertGrowthRecord): Promise<GrowthRecord>;
+
+  getBabyMembers(babyId: number): Promise<BabyMember[]>;
+  getBabyMemberByChatId(chatId: string): Promise<BabyMember | undefined>;
+  createBabyMember(member: InsertBabyMember): Promise<BabyMember>;
 
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
@@ -54,7 +65,12 @@ export class PostgresStorage implements IStorage {
 
   async getBabyByTelegramChatId(chatId: string): Promise<Baby | undefined> {
     const [baby] = await db.select().from(babies).where(eq(babies.telegramChatId, chatId));
-    return baby;
+    if (baby) return baby;
+    const member = await this.getBabyMemberByChatId(chatId);
+    if (member) {
+      return this.getBaby(member.babyId);
+    }
+    return undefined;
   }
 
   async createBaby(baby: InsertBaby): Promise<Baby> {
@@ -89,6 +105,20 @@ export class PostgresStorage implements IStorage {
     return updated;
   }
 
+  async deleteFeeding(id: number): Promise<boolean> {
+    const result = await db.delete(feedings).where(eq(feedings.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async deleteFeedingsByBabyAndDate(babyId: number, date: Date): Promise<number> {
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+    const result = await db.delete(feedings).where(
+      and(eq(feedings.babyId, babyId), gte(feedings.startTime, date), lte(feedings.startTime, endOfDay))
+    ).returning();
+    return result.length;
+  }
+
   async getSleeps(babyId: number, from?: Date, to?: Date): Promise<Sleep[]> {
     const conditions = [eq(sleeps.babyId, babyId)];
     if (from) conditions.push(gte(sleeps.startTime, from));
@@ -111,6 +141,20 @@ export class PostgresStorage implements IStorage {
     return updated;
   }
 
+  async deleteSleep(id: number): Promise<boolean> {
+    const result = await db.delete(sleeps).where(eq(sleeps.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async deleteSleepsByBabyAndDate(babyId: number, date: Date): Promise<number> {
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+    const result = await db.delete(sleeps).where(
+      and(eq(sleeps.babyId, babyId), gte(sleeps.startTime, date), lte(sleeps.startTime, endOfDay))
+    ).returning();
+    return result.length;
+  }
+
   async getDiapers(babyId: number, from?: Date, to?: Date): Promise<Diaper[]> {
     const conditions = [eq(diapers.babyId, babyId)];
     if (from) conditions.push(gte(diapers.time, from));
@@ -123,12 +167,40 @@ export class PostgresStorage implements IStorage {
     return created;
   }
 
+  async deleteDiaper(id: number): Promise<boolean> {
+    const result = await db.delete(diapers).where(eq(diapers.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async deleteDiapersByBabyAndDate(babyId: number, date: Date): Promise<number> {
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+    const result = await db.delete(diapers).where(
+      and(eq(diapers.babyId, babyId), gte(diapers.time, date), lte(diapers.time, endOfDay))
+    ).returning();
+    return result.length;
+  }
+
   async getGrowthRecords(babyId: number): Promise<GrowthRecord[]> {
     return db.select().from(growthRecords).where(eq(growthRecords.babyId, babyId)).orderBy(desc(growthRecords.date));
   }
 
   async createGrowthRecord(record: InsertGrowthRecord): Promise<GrowthRecord> {
     const [created] = await (db.insert(growthRecords) as any).values(record).returning();
+    return created;
+  }
+
+  async getBabyMembers(babyId: number): Promise<BabyMember[]> {
+    return db.select().from(babyMembers).where(eq(babyMembers.babyId, babyId));
+  }
+
+  async getBabyMemberByChatId(chatId: string): Promise<BabyMember | undefined> {
+    const [member] = await db.select().from(babyMembers).where(eq(babyMembers.telegramChatId, chatId));
+    return member;
+  }
+
+  async createBabyMember(member: InsertBabyMember): Promise<BabyMember> {
+    const [created] = await (db.insert(babyMembers) as any).values(member).returning();
     return created;
   }
 

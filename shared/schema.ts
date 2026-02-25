@@ -68,6 +68,18 @@ export const insertGrowthRecordSchema = createInsertSchema(growthRecords);
 export type InsertGrowthRecord = z.infer<typeof insertGrowthRecordSchema>;
 export type GrowthRecord = typeof growthRecords.$inferSelect;
 
+export const babyMembers = pgTable("baby_members", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  babyId: integer("baby_id").notNull().references(() => babies.id),
+  telegramChatId: text("telegram_chat_id").notNull(),
+  role: text("role").notNull().default("parent"),
+  createdAt: timestamp("created_at").notNull().default(sql`now()`),
+});
+
+export const insertBabyMemberSchema = createInsertSchema(babyMembers).omit({ createdAt: true });
+export type InsertBabyMember = z.infer<typeof insertBabyMemberSchema>;
+export type BabyMember = typeof babyMembers.$inferSelect;
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
