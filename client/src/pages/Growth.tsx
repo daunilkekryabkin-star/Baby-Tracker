@@ -14,6 +14,7 @@ import {
 } from "recharts";
 import { TrendingUp, Baby } from "lucide-react";
 import { format } from "date-fns";
+import { ru } from "date-fns/locale";
 
 function EmptyState({ message }: { message: string }) {
   return (
@@ -34,7 +35,7 @@ export default function Growth() {
   );
 
   const chartData = sorted.map((r) => ({
-    date: format(new Date(r.date), "MMM d"),
+    date: format(new Date(r.date), "d MMM", { locale: ru }),
     weight: r.weight_g ? r.weight_g / 1000 : null,
     height: r.height_cm ?? null,
     head: r.head_cm ?? null,
@@ -45,60 +46,70 @@ export default function Growth() {
   return (
     <div className="flex flex-col gap-6 p-6">
       <div>
-        <h1 className="text-2xl font-bold">Growth</h1>
-        <p className="text-sm text-muted-foreground">Weight and height tracking over time</p>
+        <h1 className="text-2xl font-bold">Рост и развитие</h1>
+        <p className="text-sm text-muted-foreground">
+          Отслеживание веса, роста и окружности головы
+        </p>
       </div>
 
       {latest && (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Latest Weight</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                Последний вес
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="text-latest-weight">
-                {latest.weight_g ? `${(latest.weight_g / 1000).toFixed(2)} kg` : "—"}
+                {latest.weight_g ? `${(latest.weight_g / 1000).toFixed(2)} кг` : "\u2014"}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                {format(new Date(latest.date), "MMM d, yyyy")}
+                {format(new Date(latest.date), "d MMMM yyyy", { locale: ru })}
               </p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Latest Height</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                Последний рост
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="text-latest-height">
-                {latest.height_cm ? `${latest.height_cm} cm` : "—"}
+                {latest.height_cm ? `${latest.height_cm} см` : "\u2014"}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                {format(new Date(latest.date), "MMM d, yyyy")}
+                {format(new Date(latest.date), "d MMMM yyyy", { locale: ru })}
               </p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Head Circumference</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                Окр. головы
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="text-latest-head">
-                {latest.head_cm ? `${latest.head_cm} cm` : "—"}
+                {latest.head_cm ? `${latest.head_cm} см` : "\u2014"}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                {format(new Date(latest.date), "MMM d, yyyy")}
+                {format(new Date(latest.date), "d MMMM yyyy", { locale: ru })}
               </p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Records</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                Записей
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="text-growth-records">
                 {growth.length}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">total measurements</p>
+              <p className="text-xs text-muted-foreground mt-1">всего измерений</p>
             </CardContent>
           </Card>
         </div>
@@ -108,14 +119,14 @@ export default function Growth() {
         <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
           <CardTitle className="text-base flex items-center gap-2">
             <TrendingUp className="w-4 h-4" />
-            Weight Over Time
+            Динамика веса
           </CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <Skeleton className="h-56 w-full" />
           ) : chartData.length === 0 ? (
-            <EmptyState message="No growth records yet" />
+            <EmptyState message="Записей о росте пока нет" />
           ) : (
             <ResponsiveContainer width="100%" height={220}>
               <LineChart data={chartData}>
@@ -123,18 +134,21 @@ export default function Growth() {
                 <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                 <YAxis
                   tick={{ fontSize: 11 }}
-                  label={{ value: "kg", angle: -90, position: "insideLeft", style: { fontSize: 11 } }}
+                  label={{
+                    value: "кг",
+                    angle: -90,
+                    position: "insideLeft",
+                    style: { fontSize: 11 },
+                  }}
                 />
-                <Tooltip
-                  formatter={(value: any) => [`${value} kg`, "Weight"]}
-                />
+                <Tooltip formatter={(value: any) => [`${value} кг`, "Вес"]} />
                 <Line
                   type="monotone"
                   dataKey="weight"
                   stroke="hsl(var(--chart-1))"
                   strokeWidth={2}
                   dot={{ r: 4 }}
-                  name="Weight (kg)"
+                  name="Вес (кг)"
                   connectNulls
                 />
               </LineChart>
@@ -145,13 +159,13 @@ export default function Growth() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Height &amp; Head Circumference</CardTitle>
+          <CardTitle className="text-base">Рост и окружность головы</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <Skeleton className="h-56 w-full" />
           ) : chartData.length === 0 ? (
-            <EmptyState message="No growth records yet" />
+            <EmptyState message="Записей о росте пока нет" />
           ) : (
             <ResponsiveContainer width="100%" height={220}>
               <LineChart data={chartData}>
@@ -159,9 +173,14 @@ export default function Growth() {
                 <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                 <YAxis
                   tick={{ fontSize: 11 }}
-                  label={{ value: "cm", angle: -90, position: "insideLeft", style: { fontSize: 11 } }}
+                  label={{
+                    value: "см",
+                    angle: -90,
+                    position: "insideLeft",
+                    style: { fontSize: 11 },
+                  }}
                 />
-                <Tooltip formatter={(value: any, name: string) => [`${value} cm`, name]} />
+                <Tooltip formatter={(value: any, name: string) => [`${value} см`, name]} />
                 <Legend />
                 <Line
                   type="monotone"
@@ -169,7 +188,7 @@ export default function Growth() {
                   stroke="hsl(var(--chart-2))"
                   strokeWidth={2}
                   dot={{ r: 4 }}
-                  name="Height (cm)"
+                  name="Рост (см)"
                   connectNulls
                 />
                 <Line
@@ -178,7 +197,7 @@ export default function Growth() {
                   stroke="hsl(var(--chart-3))"
                   strokeWidth={2}
                   dot={{ r: 4 }}
-                  name="Head (cm)"
+                  name="Голова (см)"
                   connectNulls
                 />
               </LineChart>
@@ -189,7 +208,7 @@ export default function Growth() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">All Records</CardTitle>
+          <CardTitle className="text-base">Все записи</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -199,7 +218,7 @@ export default function Growth() {
               ))}
             </div>
           ) : sorted.length === 0 ? (
-            <EmptyState message="No growth records yet" />
+            <EmptyState message="Записей о росте пока нет" />
           ) : (
             <div className="flex flex-col">
               {[...sorted].reverse().map((r, i) => (
@@ -210,7 +229,7 @@ export default function Growth() {
                 >
                   <div>
                     <div className="text-sm font-medium">
-                      {format(new Date(r.date), "MMMM d, yyyy")}
+                      {format(new Date(r.date), "d MMMM yyyy", { locale: ru })}
                     </div>
                     {r.notes && (
                       <div className="text-xs text-muted-foreground">{r.notes}</div>
@@ -219,17 +238,17 @@ export default function Growth() {
                   <div className="flex gap-2 flex-wrap">
                     {r.weight_g && (
                       <Badge variant="secondary" data-testid={`badge-weight-${r.id ?? i}`}>
-                        {(r.weight_g / 1000).toFixed(2)} kg
+                        {(r.weight_g / 1000).toFixed(2)} кг
                       </Badge>
                     )}
                     {r.height_cm && (
                       <Badge variant="secondary" data-testid={`badge-height-${r.id ?? i}`}>
-                        {r.height_cm} cm
+                        {r.height_cm} см
                       </Badge>
                     )}
                     {r.head_cm && (
                       <Badge variant="secondary" data-testid={`badge-head-${r.id ?? i}`}>
-                        Head: {r.head_cm} cm
+                        Голова: {r.head_cm} см
                       </Badge>
                     )}
                   </div>

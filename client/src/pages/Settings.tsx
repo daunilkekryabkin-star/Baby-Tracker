@@ -19,8 +19,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Baby, Save } from "lucide-react";
 
 const babySchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  birth_date: z.string().min(1, "Birth date is required"),
+  name: z.string().min(1, "Имя обязательно"),
+  birth_date: z.string().min(1, "Дата рождения обязательна"),
   telegram_chat_id: z.string().optional(),
 });
 
@@ -60,10 +60,14 @@ export default function Settings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/babies"] });
-      toast({ title: "Settings saved successfully" });
+      toast({ title: "Настройки сохранены" });
     },
     onError: (err: Error) => {
-      toast({ title: "Failed to save settings", description: err.message, variant: "destructive" });
+      toast({
+        title: "Ошибка сохранения",
+        description: err.message,
+        variant: "destructive",
+      });
     },
   });
 
@@ -74,15 +78,15 @@ export default function Settings() {
   return (
     <div className="flex flex-col gap-6 p-6">
       <div>
-        <h1 className="text-2xl font-bold">Settings</h1>
-        <p className="text-sm text-muted-foreground">Manage baby profile and preferences</p>
+        <h1 className="text-2xl font-bold">Настройки</h1>
+        <p className="text-sm text-muted-foreground">Профиль ребёнка и параметры</p>
       </div>
 
       <Card className="max-w-lg">
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <Baby className="w-4 h-4" />
-            Baby Profile
+            Профиль ребёнка
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -101,10 +105,10 @@ export default function Settings() {
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Baby Name</FormLabel>
+                      <FormLabel>Имя ребёнка</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="Enter baby name"
+                          placeholder="Введите имя"
                           data-testid="input-baby-name"
                           {...field}
                         />
@@ -118,13 +122,9 @@ export default function Settings() {
                   name="birth_date"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Birth Date</FormLabel>
+                      <FormLabel>Дата рождения</FormLabel>
                       <FormControl>
-                        <Input
-                          type="date"
-                          data-testid="input-birth-date"
-                          {...field}
-                        />
+                        <Input type="date" data-testid="input-birth-date" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -138,7 +138,7 @@ export default function Settings() {
                       <FormLabel>Telegram Chat ID</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="e.g. 123456789"
+                          placeholder="например 123456789"
                           data-testid="input-telegram-chat-id"
                           {...field}
                         />
@@ -154,7 +154,7 @@ export default function Settings() {
                     data-testid="button-save-settings"
                   >
                     <Save className="w-4 h-4 mr-2" />
-                    {updateMutation.isPending ? "Saving..." : "Save Changes"}
+                    {updateMutation.isPending ? "Сохранение..." : "Сохранить"}
                   </Button>
                 </div>
               </form>
@@ -165,26 +165,26 @@ export default function Settings() {
 
       <Card className="max-w-lg">
         <CardHeader>
-          <CardTitle className="text-base">Telegram Bot</CardTitle>
+          <CardTitle className="text-base">Telegram бот</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
-              Use the Telegram bot to track feedings and sleep on the go. Set your Telegram Chat ID above to link your account.
+              Используйте Telegram бот для отслеживания кормлений и сна на ходу. Укажите Telegram Chat ID выше, чтобы связать аккаунт.
             </p>
             <div className="flex flex-col gap-2">
-              <div className="text-sm font-medium">Available Commands</div>
+              <div className="text-sm font-medium">Доступные команды</div>
               <div className="grid grid-cols-1 gap-2">
                 {[
-                  { cmd: "/start", desc: "Get started with the bot" },
-                  { cmd: "/feed_start", desc: "Start a feeding session" },
-                  { cmd: "/feed_stop", desc: "End the feeding session" },
-                  { cmd: "/sleep_start", desc: "Mark sleep start" },
-                  { cmd: "/wake_up", desc: "Mark wake up time" },
-                  { cmd: "/diaper", desc: "Log a diaper change" },
-                  { cmd: "/today", desc: "See today's summary" },
-                  { cmd: "/stats", desc: "View statistics" },
-                  { cmd: "/help", desc: "Show all commands" },
+                  { cmd: "/start", desc: "Начало работы с ботом" },
+                  { cmd: "/feed_start", desc: "Начать кормление" },
+                  { cmd: "/feed_stop", desc: "Завершить кормление" },
+                  { cmd: "/sleep_start", desc: "Отметить начало сна" },
+                  { cmd: "/wake_up", desc: "Отметить пробуждение" },
+                  { cmd: "/diaper", desc: "Записать смену подгузника" },
+                  { cmd: "/today", desc: "Сводка за сегодня" },
+                  { cmd: "/stats", desc: "Статистика за неделю" },
+                  { cmd: "/help", desc: "Список команд" },
                 ].map(({ cmd, desc }) => (
                   <div
                     key={cmd}

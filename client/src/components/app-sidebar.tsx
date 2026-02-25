@@ -13,10 +13,10 @@ import {
 import { LayoutDashboard, History, TrendingUp, Settings, Baby } from "lucide-react";
 
 const items = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "History", url: "/history", icon: History },
-  { title: "Growth", url: "/growth", icon: TrendingUp },
-  { title: "Settings", url: "/settings", icon: Settings },
+  { title: "Главная", url: "/", icon: LayoutDashboard },
+  { title: "История", url: "/history", icon: History },
+  { title: "Рост", url: "/growth", icon: TrendingUp },
+  { title: "Настройки", url: "/settings", icon: Settings },
 ];
 
 export function AppSidebar() {
@@ -27,12 +27,12 @@ export function AppSidebar() {
       <SidebarHeader className="p-4">
         <div className="flex items-center gap-2">
           <Baby className="w-5 h-5 text-sidebar-primary" />
-          <span className="font-semibold text-sidebar-foreground">BabyTracker</span>
+          <span className="font-semibold text-sidebar-foreground">Baby Tracker</span>
         </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupLabel>Навигация</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {items.map((item) => (
@@ -40,7 +40,7 @@ export function AppSidebar() {
                   <SidebarMenuButton
                     asChild
                     isActive={location === item.url}
-                    data-testid={`link-nav-${item.title.toLowerCase()}`}
+                    data-testid={`link-nav-${item.url.replace("/", "") || "home"}`}
                   >
                     <Link href={item.url}>
                       <item.icon className="w-4 h-4" />

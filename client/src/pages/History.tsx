@@ -7,16 +7,45 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Milk, Moon, Droplets, Baby } from "lucide-react";
 import { format } from "date-fns";
+import { ru } from "date-fns/locale";
 
 const PAGE_SIZE = 20;
 
+const typeLabels: Record<string, string> = {
+  breast_left: "Левая грудь",
+  breast_right: "Правая грудь",
+  formula: "Смесь",
+  pumped: "Сцеженное",
+};
+
+const locationLabels: Record<string, string> = {
+  crib: "Кроватка",
+  stroller: "Коляска",
+  arms: "На руках",
+  other: "Другое",
+};
+
+const diaperLabels: Record<string, string> = {
+  wet: "Мокрый",
+  dirty: "Грязный",
+  both: "Мокрый + грязный",
+};
+
 function formatDuration(start: string, end: string | null) {
-  if (!end) return "ongoing";
+  if (!end) return "в процессе";
   const diff = (new Date(end).getTime() - new Date(start).getTime()) / 60000;
   const h = Math.floor(diff / 60);
   const m = Math.round(diff % 60);
-  if (h === 0) return `${m}m`;
-  return `${h}h ${m}m`;
+  if (h === 0) return `${m} мин`;
+  return `${h} ч ${m} мин`;
+}
+
+function formatDate(dateStr: string) {
+  return format(new Date(dateStr), "d MMM, HH:mm", { locale: ru });
+}
+
+function formatTime(dateStr: string) {
+  return format(new Date(dateStr), "HH:mm");
 }
 
 function EmptyState({ message }: { message: string }) {
@@ -29,12 +58,6 @@ function EmptyState({ message }: { message: string }) {
 }
 
 function FeedingRow({ feeding, index }: { feeding: any; index: number }) {
-  const typeLabels: Record<string, string> = {
-    breast_left: "Left Breast",
-    breast_right: "Right Breast",
-    formula: "Formula",
-    pumped: "Pumped",
-  };
   return (
     <div
       className="flex items-start justify-between gap-4 py-3 border-b last:border-0"
@@ -44,11 +67,11 @@ function FeedingRow({ feeding, index }: { feeding: any; index: number }) {
         <Milk className="w-4 h-4 text-chart-1 shrink-0 mt-0.5" />
         <div>
           <div className="text-sm font-medium">
-            {typeLabels[feeding.type] ?? feeding.type ?? "Feeding"}
+            {typeLabels[feeding.type] ?? feeding.type ?? "Кормление"}
           </div>
           <div className="text-xs text-muted-foreground">
-            {format(new Date(feeding.start_time), "MMM d, h:mm a")}
-            {feeding.end_time && ` — ${format(new Date(feeding.end_time), "h:mm a")}`}
+            {formatDate(feeding.start_time)}
+            {feeding.end_time && ` \u2014 ${formatTime(feeding.end_time)}`}
           </div>
           {feeding.notes && (
             <div className="text-xs text-muted-foreground mt-0.5">{feeding.notes}</div>
@@ -57,10 +80,10 @@ function FeedingRow({ feeding, index }: { feeding: any; index: number }) {
       </div>
       <div className="flex flex-col items-end gap-1 shrink-0">
         <Badge variant="secondary" data-testid={`badge-feeding-type-${feeding.id ?? index}`}>
-          {typeLabels[feeding.type] ?? feeding.type ?? "—"}
+          {typeLabels[feeding.type] ?? feeding.type ?? "\u2014"}
         </Badge>
         {feeding.amount_ml && (
-          <span className="text-xs text-muted-foreground">{feeding.amount_ml} ml</span>
+          <span className="text-xs text-muted-foreground">{feeding.amount_ml} мл</span>
         )}
         <span className="text-xs text-muted-foreground">
           {formatDuration(feeding.start_time, feeding.end_time)}
@@ -71,12 +94,6 @@ function FeedingRow({ feeding, index }: { feeding: any; index: number }) {
 }
 
 function SleepRow({ sleep, index }: { sleep: any; index: number }) {
-  const locationLabels: Record<string, string> = {
-    crib: "Crib",
-    stroller: "Stroller",
-    arms: "Arms",
-    other: "Other",
-  };
   return (
     <div
       className="flex items-start justify-between gap-4 py-3 border-b last:border-0"
@@ -85,10 +102,10 @@ function SleepRow({ sleep, index }: { sleep: any; index: number }) {
       <div className="flex items-center gap-3">
         <Moon className="w-4 h-4 text-chart-2 shrink-0 mt-0.5" />
         <div>
-          <div className="text-sm font-medium">Sleep</div>
+          <div className="text-sm font-medium">Сон</div>
           <div className="text-xs text-muted-foreground">
-            {format(new Date(sleep.start_time), "MMM d, h:mm a")}
-            {sleep.end_time && ` — ${format(new Date(sleep.end_time), "h:mm a")}`}
+            {formatDate(sleep.start_time)}
+            {sleep.end_time && ` \u2014 ${formatTime(sleep.end_time)}`}
           </div>
           {sleep.notes && (
             <div className="text-xs text-muted-foreground mt-0.5">{sleep.notes}</div>
@@ -110,11 +127,6 @@ function SleepRow({ sleep, index }: { sleep: any; index: number }) {
 }
 
 function DiaperRow({ diaper, index }: { diaper: any; index: number }) {
-  const typeLabels: Record<string, string> = {
-    wet: "Wet",
-    dirty: "Dirty",
-    both: "Wet + Dirty",
-  };
   return (
     <div
       className="flex items-start justify-between gap-4 py-3 border-b last:border-0"
@@ -124,10 +136,10 @@ function DiaperRow({ diaper, index }: { diaper: any; index: number }) {
         <Droplets className="w-4 h-4 text-chart-3 shrink-0 mt-0.5" />
         <div>
           <div className="text-sm font-medium">
-            {typeLabels[diaper.type] ?? "Diaper"}
+            {diaperLabels[diaper.type] ?? "Подгузник"}
           </div>
           <div className="text-xs text-muted-foreground">
-            {format(new Date(diaper.time), "MMM d, h:mm a")}
+            {formatDate(diaper.time)}
           </div>
           {diaper.notes && (
             <div className="text-xs text-muted-foreground mt-0.5">{diaper.notes}</div>
@@ -135,7 +147,7 @@ function DiaperRow({ diaper, index }: { diaper: any; index: number }) {
         </div>
       </div>
       <Badge variant="secondary" data-testid={`badge-diaper-type-${diaper.id ?? index}`}>
-        {typeLabels[diaper.type] ?? diaper.type}
+        {diaperLabels[diaper.type] ?? diaper.type}
       </Badge>
     </div>
   );
@@ -184,7 +196,7 @@ function PaginatedList<T>({
             disabled={page === 0}
             data-testid="button-prev-page"
           >
-            Previous
+            Назад
           </Button>
           <span className="text-sm text-muted-foreground" data-testid="text-page-info">
             {page + 1} / {totalPages}
@@ -196,7 +208,7 @@ function PaginatedList<T>({
             disabled={page >= totalPages - 1}
             data-testid="button-next-page"
           >
-            Next
+            Далее
           </Button>
         </div>
       )}
@@ -232,33 +244,33 @@ export default function History() {
   return (
     <div className="flex flex-col gap-6 p-6">
       <div>
-        <h1 className="text-2xl font-bold">History</h1>
-        <p className="text-sm text-muted-foreground">Full event log</p>
+        <h1 className="text-2xl font-bold">История</h1>
+        <p className="text-sm text-muted-foreground">Полный журнал событий</p>
       </div>
 
       <Tabs defaultValue="feedings">
         <TabsList data-testid="tabs-history">
           <TabsTrigger value="feedings" data-testid="tab-feedings">
-            Feedings ({feedings.length})
+            Кормления ({feedings.length})
           </TabsTrigger>
           <TabsTrigger value="sleeps" data-testid="tab-sleeps">
-            Sleeps ({sleeps.length})
+            Сон ({sleeps.length})
           </TabsTrigger>
           <TabsTrigger value="diapers" data-testid="tab-diapers">
-            Diapers ({diapers.length})
+            Подгузники ({diapers.length})
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="feedings" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Feeding Log</CardTitle>
+              <CardTitle className="text-base">Журнал кормлений</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <PaginatedList
                 items={sortedFeedings}
                 renderItem={(f, i) => <FeedingRow key={f.id ?? i} feeding={f} index={i} />}
-                emptyMessage="No feedings recorded yet"
+                emptyMessage="Записей о кормлении пока нет"
                 isLoading={feedingsLoading}
               />
             </CardContent>
@@ -268,13 +280,13 @@ export default function History() {
         <TabsContent value="sleeps" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Sleep Log</CardTitle>
+              <CardTitle className="text-base">Журнал сна</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <PaginatedList
                 items={sortedSleeps}
                 renderItem={(s, i) => <SleepRow key={s.id ?? i} sleep={s} index={i} />}
-                emptyMessage="No sleep periods recorded yet"
+                emptyMessage="Записей о сне пока нет"
                 isLoading={sleepsLoading}
               />
             </CardContent>
@@ -284,13 +296,13 @@ export default function History() {
         <TabsContent value="diapers" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Diaper Log</CardTitle>
+              <CardTitle className="text-base">Журнал подгузников</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <PaginatedList
                 items={sortedDiapers}
                 renderItem={(d, i) => <DiaperRow key={d.id ?? i} diaper={d} index={i} />}
-                emptyMessage="No diapers recorded yet"
+                emptyMessage="Записей о подгузниках пока нет"
                 isLoading={diapersLoading}
               />
             </CardContent>

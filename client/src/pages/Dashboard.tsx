@@ -16,22 +16,23 @@ import {
 } from "recharts";
 import { Milk, Moon, Droplets, Clock, TrendingUp, Baby } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
+import { ru } from "date-fns/locale";
 
 function formatTimeAgo(dateStr: string | null | undefined) {
-  if (!dateStr) return "—";
+  if (!dateStr) return "\u2014";
   try {
-    return formatDistanceToNow(new Date(dateStr), { addSuffix: true });
+    return formatDistanceToNow(new Date(dateStr), { addSuffix: true, locale: ru });
   } catch {
-    return "—";
+    return "\u2014";
   }
 }
 
 function formatDuration(minutes: number | null | undefined) {
-  if (minutes == null) return "—";
+  if (minutes == null) return "\u2014";
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
-  if (h === 0) return `${m}m`;
-  return `${h}h ${m}m`;
+  if (h === 0) return `${m} мин`;
+  return `${h} ч ${m} мин`;
 }
 
 function StatCard({
@@ -80,6 +81,19 @@ function EmptyState({ message }: { message: string }) {
   );
 }
 
+function formatBabyAge(birthDate: string): string {
+  const birth = new Date(birthDate);
+  const now = new Date();
+  const months =
+    (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth());
+  const years = Math.floor(months / 12);
+  const remainingMonths = months % 12;
+  if (years === 0) {
+    return `${remainingMonths} мес.`;
+  }
+  return `${years} г. ${remainingMonths} мес.`;
+}
+
 export default function Dashboard() {
   const { data: dashboard, isLoading: dashLoading } = useQuery<any>({
     queryKey: ["/api/dashboard"],
@@ -102,39 +116,40 @@ export default function Dashboard() {
   });
 
   const baby = babies?.[0];
-  const babyAge = baby?.birth_date
-    ? formatDistanceToNow(new Date(baby.birth_date))
-    : null;
+  const babyAge = baby?.birth_date ? formatBabyAge(baby.birth_date) : null;
 
-  const todayFeedings = feedings?.filter((f) => {
-    const d = new Date(f.start_time);
-    const now = new Date();
-    return (
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate()
-    );
-  }) ?? [];
+  const todayFeedings =
+    feedings?.filter((f) => {
+      const d = new Date(f.start_time);
+      const now = new Date();
+      return (
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate()
+      );
+    }) ?? [];
 
-  const todaySleeps = sleeps?.filter((s) => {
-    const d = new Date(s.start_time);
-    const now = new Date();
-    return (
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate()
-    );
-  }) ?? [];
+  const todaySleeps =
+    sleeps?.filter((s) => {
+      const d = new Date(s.start_time);
+      const now = new Date();
+      return (
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate()
+      );
+    }) ?? [];
 
-  const todayDiapers = diapers?.filter((d) => {
-    const dt = new Date(d.time);
-    const now = new Date();
-    return (
-      dt.getFullYear() === now.getFullYear() &&
-      dt.getMonth() === now.getMonth() &&
-      dt.getDate() === now.getDate()
-    );
-  }) ?? [];
+  const todayDiapers =
+    diapers?.filter((d) => {
+      const dt = new Date(d.time);
+      const now = new Date();
+      return (
+        dt.getFullYear() === now.getFullYear() &&
+        dt.getMonth() === now.getMonth() &&
+        dt.getDate() === now.getDate()
+      );
+    }) ?? [];
 
   const lastFeeding = feedings?.slice(-1)[0];
   const lastSleep = sleeps?.filter((s) => s.end_time).slice(-1)[0];
@@ -160,10 +175,10 @@ export default function Dashboard() {
     const end = s.end_time ? new Date(s.end_time) : new Date();
     const durationMins = (end.getTime() - start.getTime()) / 60000;
     return {
-      name: `Sleep ${i + 1}`,
+      name: `Сон ${i + 1}`,
       start: start.getHours() + start.getMinutes() / 60,
       duration: durationMins / 60,
-      startLabel: format(start, "h:mm a"),
+      startLabel: format(start, "HH:mm"),
     };
   });
 
@@ -173,7 +188,8 @@ export default function Dashboard() {
         .map((f, i, arr) => {
           if (i === 0) return null;
           const prev = arr[i - 1];
-          const diff = (new Date(f.start_time).getTime() - new Date(prev.start_time).getTime()) / 60000;
+          const diff =
+            (new Date(f.start_time).getTime() - new Date(prev.start_time).getTime()) / 60000;
           return diff;
         })
         .filter(Boolean)
@@ -193,7 +209,9 @@ export default function Dashboard() {
     todaySleeps.length > 0
       ? todaySleeps.reduce((acc, s) => {
           if (s.end_time) {
-            return acc + (new Date(s.end_time).getTime() - new Date(s.start_time).getTime()) / 60000;
+            return (
+              acc + (new Date(s.end_time).getTime() - new Date(s.start_time).getTime()) / 60000
+            );
           }
           return acc;
         }, 0) / todaySleeps.filter((s) => s.end_time).length
@@ -206,44 +224,50 @@ export default function Dashboard() {
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2 flex-wrap">
           <h1 className="text-2xl font-bold" data-testid="text-baby-name">
-            {baby?.name ?? "Baby Dashboard"}
+            {baby?.name ?? "Baby Tracker"}
           </h1>
           {babyAge && (
             <Badge variant="secondary" data-testid="text-baby-age">
-              {babyAge} old
+              {babyAge}
             </Badge>
           )}
         </div>
-        <p className="text-sm text-muted-foreground">Today's overview</p>
+        <p className="text-sm text-muted-foreground">Обзор за сегодня</p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
-          title="Feedings Today"
-          value={isLoading ? "—" : todayFeedings.length}
-          subtitle={lastFeeding ? `Last ${formatTimeAgo(lastFeeding.start_time)}` : undefined}
+          title="Кормления"
+          value={isLoading ? "\u2014" : todayFeedings.length}
+          subtitle={
+            lastFeeding ? `Последнее ${formatTimeAgo(lastFeeding.start_time)}` : undefined
+          }
           icon={Milk}
           isLoading={isLoading}
           testId="text-feedings-count"
         />
         <StatCard
-          title="Total Sleep"
-          value={isLoading ? "—" : formatDuration(totalSleepMins)}
-          subtitle={lastSleep ? `Last sleep ended ${formatTimeAgo(lastSleep.end_time)}` : undefined}
+          title="Общий сон"
+          value={isLoading ? "\u2014" : formatDuration(totalSleepMins)}
+          subtitle={
+            lastSleep
+              ? `Последний сон закончился ${formatTimeAgo(lastSleep.end_time)}`
+              : undefined
+          }
           icon={Moon}
           isLoading={isLoading}
           testId="text-total-sleep"
         />
         <StatCard
-          title="Last Feeding"
-          value={isLoading ? "—" : formatTimeAgo(lastFeeding?.start_time)}
+          title="Посл. кормление"
+          value={isLoading ? "\u2014" : formatTimeAgo(lastFeeding?.start_time)}
           icon={Clock}
           isLoading={isLoading}
           testId="text-last-feeding"
         />
         <StatCard
-          title="Diapers Today"
-          value={isLoading ? "—" : todayDiapers.length}
+          title="Подгузники"
+          value={isLoading ? "\u2014" : todayDiapers.length}
           icon={Droplets}
           isLoading={isLoading}
           testId="text-diapers-count"
@@ -253,13 +277,13 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Feeding Timeline</CardTitle>
+            <CardTitle className="text-base">Кормления по часам</CardTitle>
           </CardHeader>
           <CardContent>
             {feedingsLoading ? (
               <Skeleton className="h-40 w-full" />
             ) : feedingBarData.every((d) => d.count === 0) ? (
-              <EmptyState message="No feedings recorded today" />
+              <EmptyState message="Сегодня нет записей о кормлении" />
             ) : (
               <ResponsiveContainer width="100%" height={180}>
                 <BarChart data={feedingBarData}>
@@ -271,8 +295,16 @@ export default function Dashboard() {
                     className="text-muted-foreground"
                   />
                   <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} name="Feedings" />
+                  <Tooltip
+                    formatter={(value: any) => [value, "Кормлений"]}
+                    labelFormatter={(label) => `Время: ${label}`}
+                  />
+                  <Bar
+                    dataKey="count"
+                    fill="hsl(var(--chart-1))"
+                    radius={[3, 3, 0, 0]}
+                    name="Кормления"
+                  />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -281,18 +313,18 @@ export default function Dashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Sleep Periods Today</CardTitle>
+            <CardTitle className="text-base">Периоды сна</CardTitle>
           </CardHeader>
           <CardContent>
             {sleepsLoading ? (
               <Skeleton className="h-40 w-full" />
             ) : sleepGanttData.length === 0 ? (
-              <EmptyState message="No sleep periods recorded today" />
+              <EmptyState message="Сегодня нет записей о сне" />
             ) : (
               <div className="flex flex-col gap-2" data-testid="sleep-gantt">
                 {sleepGanttData.map((s, i) => (
                   <div key={i} className="flex items-center gap-3">
-                    <span className="text-xs text-muted-foreground w-16 shrink-0">{s.startLabel}</span>
+                    <span className="text-xs text-muted-foreground w-12 shrink-0">{s.startLabel}</span>
                     <div
                       className="h-6 rounded-md bg-chart-2 flex items-center px-2"
                       style={{ width: `${Math.max(s.duration * 40, 20)}px` }}
@@ -315,7 +347,7 @@ export default function Dashboard() {
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <TrendingUp className="w-4 h-4" />
-              Feeding Cycle Analysis
+              Анализ цикла кормления
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -324,19 +356,19 @@ export default function Dashboard() {
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Avg. interval</span>
+                  <span className="text-sm text-muted-foreground">Ср. интервал</span>
                   <span className="text-sm font-medium" data-testid="text-avg-interval">
-                    {avgInterval ? formatDuration(avgInterval) : "—"}
+                    {avgInterval ? formatDuration(avgInterval) : "\u2014"}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Next feeding ~</span>
+                  <span className="text-sm text-muted-foreground">Следующее кормление ~</span>
                   <span className="text-sm font-medium" data-testid="text-next-feeding">
-                    {nextFeedingTime ? format(nextFeedingTime, "h:mm a") : "—"}
+                    {nextFeedingTime ? format(nextFeedingTime, "HH:mm") : "\u2014"}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Total feedings today</span>
+                  <span className="text-sm text-muted-foreground">Кормлений сегодня</span>
                   <span className="text-sm font-medium">{todayFeedings.length}</span>
                 </div>
               </div>
@@ -348,7 +380,7 @@ export default function Dashboard() {
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Moon className="w-4 h-4" />
-              Sleep Cycle Analysis
+              Анализ цикла сна
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -357,17 +389,19 @@ export default function Dashboard() {
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Avg. sleep duration</span>
+                  <span className="text-sm text-muted-foreground">Ср. длительность сна</span>
                   <span className="text-sm font-medium" data-testid="text-avg-sleep">
-                    {avgSleepDur != null && !isNaN(avgSleepDur) ? formatDuration(avgSleepDur) : "—"}
+                    {avgSleepDur != null && !isNaN(avgSleepDur)
+                      ? formatDuration(avgSleepDur)
+                      : "\u2014"}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Sleep periods today</span>
+                  <span className="text-sm text-muted-foreground">Периодов сна сегодня</span>
                   <span className="text-sm font-medium">{todaySleeps.length}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Total sleep today</span>
+                  <span className="text-sm text-muted-foreground">Всего сна сегодня</span>
                   <span className="text-sm font-medium">{formatDuration(totalSleepMins)}</span>
                 </div>
               </div>
@@ -378,7 +412,7 @@ export default function Dashboard() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Weekly Overview</CardTitle>
+          <CardTitle className="text-base">Обзор за неделю</CardTitle>
         </CardHeader>
         <CardContent>
           {feedingsLoading || sleepsLoading ? (
@@ -391,7 +425,7 @@ export default function Dashboard() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Diaper Summary</CardTitle>
+          <CardTitle className="text-base">Подгузники за день</CardTitle>
         </CardHeader>
         <CardContent>
           {diapersLoading ? (
@@ -412,6 +446,8 @@ function WeeklyChart({ feedings, sleeps }: { feedings: any[]; sleeps: any[] }) {
     return d;
   });
 
+  const dayNames = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+
   const data = days.map((day) => {
     const dayFeedings = feedings.filter((f) => {
       const fd = new Date(f.start_time);
@@ -431,12 +467,14 @@ function WeeklyChart({ feedings, sleeps }: { feedings: any[]; sleeps: any[] }) {
     });
     const sleepHrs = daySleeps.reduce((acc, s) => {
       if (s.end_time) {
-        return acc + (new Date(s.end_time).getTime() - new Date(s.start_time).getTime()) / 3600000;
+        return (
+          acc + (new Date(s.end_time).getTime() - new Date(s.start_time).getTime()) / 3600000
+        );
       }
       return acc;
     }, 0);
     return {
-      day: format(day, "EEE"),
+      day: dayNames[day.getDay()],
       feedings: dayFeedings.length,
       sleepHrs: Math.round(sleepHrs * 10) / 10,
     };
@@ -458,7 +496,7 @@ function WeeklyChart({ feedings, sleeps }: { feedings: any[]; sleeps: any[] }) {
           stroke="hsl(var(--chart-1))"
           strokeWidth={2}
           dot={{ r: 3 }}
-          name="Feedings"
+          name="Кормления"
         />
         <Line
           yAxisId="right"
@@ -467,7 +505,7 @@ function WeeklyChart({ feedings, sleeps }: { feedings: any[]; sleeps: any[] }) {
           stroke="hsl(var(--chart-2))"
           strokeWidth={2}
           dot={{ r: 3 }}
-          name="Sleep (hrs)"
+          name="Сон (ч)"
         />
       </LineChart>
     </ResponsiveContainer>
@@ -481,7 +519,7 @@ function DiaperSummary({ diapers }: { diapers: any[] }) {
   if (diapers.length === 0) {
     return (
       <div className="flex items-center justify-center h-12">
-        <p className="text-sm text-muted-foreground">No diapers recorded today</p>
+        <p className="text-sm text-muted-foreground">Сегодня нет записей</p>
       </div>
     );
   }
@@ -490,17 +528,23 @@ function DiaperSummary({ diapers }: { diapers: any[] }) {
     <div className="flex gap-6 flex-wrap">
       <div className="flex items-center gap-2">
         <Droplets className="w-4 h-4 text-chart-2" />
-        <span className="text-sm text-muted-foreground">Wet:</span>
-        <span className="text-sm font-medium" data-testid="text-wet-diapers">{wet}</span>
+        <span className="text-sm text-muted-foreground">Мокрых:</span>
+        <span className="text-sm font-medium" data-testid="text-wet-diapers">
+          {wet}
+        </span>
       </div>
       <div className="flex items-center gap-2">
         <Droplets className="w-4 h-4 text-chart-3" />
-        <span className="text-sm text-muted-foreground">Dirty:</span>
-        <span className="text-sm font-medium" data-testid="text-dirty-diapers">{dirty}</span>
+        <span className="text-sm text-muted-foreground">Грязных:</span>
+        <span className="text-sm font-medium" data-testid="text-dirty-diapers">
+          {dirty}
+        </span>
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-sm text-muted-foreground">Total:</span>
-        <span className="text-sm font-medium" data-testid="text-total-diapers">{diapers.length}</span>
+        <span className="text-sm text-muted-foreground">Всего:</span>
+        <span className="text-sm font-medium" data-testid="text-total-diapers">
+          {diapers.length}
+        </span>
       </div>
     </div>
   );
