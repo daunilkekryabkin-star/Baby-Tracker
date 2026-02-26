@@ -110,16 +110,6 @@ function feedStopKeyboard() {
   };
 }
 
-function undoKeyboard(type: string, id: number) {
-  return {
-    reply_markup: {
-      inline_keyboard: [
-        [{ text: "❌ Отменить", callback_data: `undo_${type}_${id}` }],
-      ],
-    },
-  };
-}
-
 function formatMinutes(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
@@ -139,6 +129,11 @@ export function setupTelegramBot(): TelegramBot | null {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) {
     log("TELEGRAM_BOT_TOKEN not set, bot disabled", "telegram");
+    return null;
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    log("Skipping bot in dev mode (runs only in production deployment)", "telegram");
     return null;
   }
 
@@ -164,7 +159,7 @@ export function setupTelegramBot(): TelegramBot | null {
       chatId,
       `Добро пожаловать в Baby Tracker! 👶\n\nОтслеживаю: ${baby.name}\n\n` +
       `Используйте кнопки внизу для быстрого доступа.\n\n` +
-      `Чтобы подключить второго родителя, используйте /share`,
+      `Чтобы подключить второго родителя: /share`,
       mainKeyboard()
     );
   });
@@ -179,18 +174,18 @@ export function setupTelegramBot(): TelegramBot | null {
       "📖 Команды Baby Tracker:\n\n" +
       "🍼 Кормление — начать кормление\n" +
       "🛑 Стоп кормление — завершить кормление\n" +
-      "😴 Уснул(а) — отметить начало сна\n" +
-      "☀️ Проснулся(ась) — отметить пробуждение\n" +
+      "😴 Уснул(а) — начало сна\n" +
+      "☀️ Проснулся(ась) — пробуждение\n" +
       "🧷 Подгузник — записать подгузник\n" +
       "📋 Сводка — итоги дня\n" +
-      "📊 Статистика — данные за неделю\n" +
-      "📝 Записи — последние записи с возможностью удаления\n\n" +
+      "📊 Статистика — за неделю\n" +
+      "📝 Записи — последние записи\n\n" +
       "👨‍👩‍👧 Совместный доступ:\n" +
-      "/share — получить код для подключения\n" +
-      "/join КОД — подключиться к ребёнку\n\n" +
-      "🗑 Управление данными:\n" +
-      "/reset_day — сбросить все записи за сегодня\n" +
-      "/rename ИМЯ — переименовать ребёнка",
+      "/share — код для подключения\n" +
+      "/join КОД — подключиться\n\n" +
+      "🗑 Управление:\n" +
+      "/reset_day — сброс за сегодня\n" +
+      "/rename ИМЯ — переименовать",
       mainKeyboard()
     );
   }
@@ -200,34 +195,38 @@ export function setupTelegramBot(): TelegramBot | null {
     const text = msg.text?.trim();
     if (!text || text.startsWith("/")) return;
 
-    switch (text) {
-      case "🍼 Кормление":
-        bot.sendMessage(chatId, "Выберите тип кормления:", feedTypeKeyboard());
-        break;
-      case "🛑 Стоп кормление":
-        await handleFeedStop(chatId);
-        break;
-      case "😴 Уснул(а)":
-        bot.sendMessage(chatId, "Где малыш засыпает?", sleepLocationKeyboard());
-        break;
-      case "☀️ Проснулся(ась)":
-        await handleWakeUp(chatId);
-        break;
-      case "🧷 Подгузник":
-        bot.sendMessage(chatId, "Тип подгузника:", diaperTypeKeyboard());
-        break;
-      case "📋 Сводка":
-        await handleToday(chatId);
-        break;
-      case "📊 Статистика":
-        await handleStats(chatId);
-        break;
-      case "📝 Записи":
-        await handleRecentEntries(chatId);
-        break;
-      case "Помощь":
-        sendHelp(chatId);
-        break;
+    try {
+      switch (text) {
+        case "🍼 Кормление":
+          bot.sendMessage(chatId, "Выберите тип кормления:", feedTypeKeyboard());
+          break;
+        case "🛑 Стоп кормление":
+          await handleFeedStop(chatId);
+          break;
+        case "😴 Уснул(а)":
+          bot.sendMessage(chatId, "Где малыш засыпает?", sleepLocationKeyboard());
+          break;
+        case "☀️ Проснулся(ась)":
+          await handleWakeUp(chatId);
+          break;
+        case "🧷 Подгузник":
+          bot.sendMessage(chatId, "Тип подгузника:", diaperTypeKeyboard());
+          break;
+        case "📋 Сводка":
+          await handleToday(chatId);
+          break;
+        case "📊 Статистика":
+          await handleStats(chatId);
+          break;
+        case "📝 Записи":
+          await handleRecentEntries(chatId);
+          break;
+        case "Помощь":
+          sendHelp(chatId);
+          break;
+      }
+    } catch (err: any) {
+      log(`Message error: ${err.message}`, "telegram");
     }
   });
 
@@ -237,95 +236,132 @@ export function setupTelegramBot(): TelegramBot | null {
     const data = query.data;
     if (!chatId || !data) return;
 
-    try { await bot.answerCallbackQuery(query.id); } catch {}
+    bot.answerCallbackQuery(query.id).catch(() => {});
 
     try {
-
-    if (data.startsWith("feed_")) {
-      const type = data.replace("feed_", "");
-      const baby = await getOrCreateBaby(chatId);
-      const feeding = await storage.createFeeding({
-        babyId: baby.id,
-        startTime: new Date(),
-        type,
-      });
-      pendingFeedings.set(chatId, feeding.id);
-      if (msgId) {
-        try { await bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: chatId, message_id: msgId }); } catch {}
+      if (data.startsWith("feed_")) {
+        const type = data.replace("feed_", "");
+        const baby = await getOrCreateBaby(chatId);
+        const feeding = await storage.createFeeding({
+          babyId: baby.id,
+          startTime: new Date(),
+          type,
+        });
+        pendingFeedings.set(chatId, feeding.id);
+        if (msgId) {
+          try {
+            await bot.editMessageText(
+              `🍼 Кормление начато (${typeLabels[type] || type}) в ${formatTime(new Date())}.\n\nНажмите «🛑 Стоп кормление» когда закончите.`,
+              {
+                chat_id: chatId,
+                message_id: msgId,
+                reply_markup: {
+                  inline_keyboard: [[{ text: "❌ Отменить", callback_data: `undo_feeding_${feeding.id}` }]],
+                },
+              }
+            );
+          } catch {
+            bot.sendMessage(
+              chatId,
+              `🍼 Кормление начато (${typeLabels[type] || type}) в ${formatTime(new Date())}.`,
+              mainKeyboard()
+            );
+          }
+        }
+      } else if (data.startsWith("sleep_")) {
+        const location = data.replace("sleep_", "");
+        const baby = await getOrCreateBaby(chatId);
+        const sleep = await storage.createSleep({
+          babyId: baby.id,
+          startTime: new Date(),
+          location,
+        });
+        pendingSleeps.set(chatId, sleep.id);
+        if (msgId) {
+          try {
+            await bot.editMessageText(
+              `😴 Сон начался (${locationLabels[location] || location}) в ${formatTime(new Date())}.\n\nНажмите «☀️ Проснулся(ась)» когда малыш проснётся.`,
+              {
+                chat_id: chatId,
+                message_id: msgId,
+                reply_markup: {
+                  inline_keyboard: [[{ text: "❌ Отменить", callback_data: `undo_sleep_${sleep.id}` }]],
+                },
+              }
+            );
+          } catch {
+            bot.sendMessage(
+              chatId,
+              `😴 Сон начался (${locationLabels[location] || location}) в ${formatTime(new Date())}.`,
+              mainKeyboard()
+            );
+          }
+        }
+      } else if (data.startsWith("diaper_")) {
+        const type = data.replace("diaper_", "");
+        const baby = await getOrCreateBaby(chatId);
+        const diaper = await storage.createDiaper({
+          babyId: baby.id,
+          time: new Date(),
+          type,
+        });
+        if (msgId) {
+          try {
+            await bot.editMessageText(
+              `🧷 Подгузник записан (${diaperLabels[type] || type}) в ${formatTime(new Date())}.`,
+              {
+                chat_id: chatId,
+                message_id: msgId,
+                reply_markup: {
+                  inline_keyboard: [[{ text: "❌ Отменить", callback_data: `undo_diaper_${diaper.id}` }]],
+                },
+              }
+            );
+          } catch {
+            bot.sendMessage(
+              chatId,
+              `🧷 Подгузник записан (${diaperLabels[type] || type}) в ${formatTime(new Date())}.`,
+              mainKeyboard()
+            );
+          }
+        }
+      } else if (data.startsWith("feedstop_")) {
+        const ml = parseInt(data.replace("feedstop_", ""));
+        const feedingId = pendingFeedings.get(chatId);
+        if (!feedingId) {
+          bot.sendMessage(chatId, "Нет активного кормления.", mainKeyboard());
+          return;
+        }
+        const feeding = await storage.getFeeding(feedingId);
+        await storage.updateFeeding(feedingId, {
+          endTime: new Date(),
+          ...(ml > 0 ? { amountMl: ml } : {}),
+        });
+        pendingFeedings.delete(chatId);
+        const durationMs = feeding
+          ? new Date().getTime() - new Date(feeding.startTime).getTime()
+          : 0;
+        const durationMin = Math.round(durationMs / 60000);
+        let text = `✅ Кормление завершено!\nДлительность: ${formatMinutes(durationMin)}`;
+        if (ml > 0) text += `\nОбъём: ${ml} мл`;
+        if (msgId) {
+          try {
+            await bot.editMessageText(text, { chat_id: chatId, message_id: msgId });
+          } catch {
+            bot.sendMessage(chatId, text, mainKeyboard());
+          }
+        }
+      } else if (data.startsWith("undo_")) {
+        await handleUndo(chatId, data, msgId);
+      } else if (data.startsWith("del_")) {
+        await handleDelete(chatId, data, msgId);
+      } else if (data === "reset_day_confirm") {
+        await handleResetDayConfirm(chatId, msgId);
+      } else if (data === "reset_day_cancel") {
+        if (msgId) {
+          try { await bot.editMessageText("Сброс отменён.", { chat_id: chatId, message_id: msgId }); } catch {}
+        }
       }
-      bot.sendMessage(
-        chatId,
-        `🍼 Кормление начато (${typeLabels[type] || type}) в ${formatTime(new Date())}.\n\nНажмите «🛑 Стоп кормление» когда закончите.`,
-        undoKeyboard("feeding", feeding.id)
-      );
-    } else if (data.startsWith("sleep_")) {
-      const location = data.replace("sleep_", "");
-      const baby = await getOrCreateBaby(chatId);
-      const sleep = await storage.createSleep({
-        babyId: baby.id,
-        startTime: new Date(),
-        location,
-      });
-      pendingSleeps.set(chatId, sleep.id);
-      if (msgId) {
-        try { await bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: chatId, message_id: msgId }); } catch {}
-      }
-      bot.sendMessage(
-        chatId,
-        `😴 Сон начался (${locationLabels[location] || location}) в ${formatTime(new Date())}.\n\nНажмите «☀️ Проснулся(ась)» когда малыш проснётся.`,
-        undoKeyboard("sleep", sleep.id)
-      );
-    } else if (data.startsWith("diaper_")) {
-      const type = data.replace("diaper_", "");
-      const baby = await getOrCreateBaby(chatId);
-      const diaper = await storage.createDiaper({
-        babyId: baby.id,
-        time: new Date(),
-        type,
-      });
-      if (msgId) {
-        try { await bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: chatId, message_id: msgId }); } catch {}
-      }
-      bot.sendMessage(
-        chatId,
-        `🧷 Подгузник записан (${diaperLabels[type] || type}) в ${formatTime(new Date())}.`,
-        undoKeyboard("diaper", diaper.id)
-      );
-    } else if (data.startsWith("feedstop_")) {
-      const ml = parseInt(data.replace("feedstop_", ""));
-      const feedingId = pendingFeedings.get(chatId);
-      if (!feedingId) {
-        bot.sendMessage(chatId, "Нет активного кормления.", mainKeyboard());
-        return;
-      }
-      const feeding = await storage.getFeeding(feedingId);
-      await storage.updateFeeding(feedingId, {
-        endTime: new Date(),
-        ...(ml > 0 ? { amountMl: ml } : {}),
-      });
-      pendingFeedings.delete(chatId);
-      if (msgId) {
-        try { await bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: chatId, message_id: msgId }); } catch {}
-      }
-      const durationMs = feeding
-        ? new Date().getTime() - new Date(feeding.startTime).getTime()
-        : 0;
-      const durationMin = Math.round(durationMs / 60000);
-      let text = `✅ Кормление завершено!\nДлительность: ${formatMinutes(durationMin)}`;
-      if (ml > 0) text += `\nОбъём: ${ml} мл`;
-      bot.sendMessage(chatId, text, mainKeyboard());
-    } else if (data.startsWith("undo_")) {
-      await handleUndo(chatId, data, msgId);
-    } else if (data.startsWith("del_")) {
-      await handleDelete(chatId, data, msgId);
-    } else if (data === "reset_day_confirm") {
-      await handleResetDayConfirm(chatId, msgId);
-    } else if (data === "reset_day_cancel") {
-      if (msgId) {
-        try { await bot.editMessageText("Сброс отменён.", { chat_id: chatId, message_id: msgId }); } catch {}
-      }
-    }
-
     } catch (err: any) {
       log(`Callback error: ${err.message}`, "telegram");
     }
@@ -382,9 +418,8 @@ export function setupTelegramBot(): TelegramBot | null {
     }
 
     if (deleted) {
-      await handleRecentEntries(chatId);
       if (msgId) {
-        try { await bot.editMessageText(`🗑 ${label} удалён(а).`, { chat_id: chatId, message_id: msgId }); } catch {}
+        try { await bot.editMessageText(`🗑 ${label} удалён(а). Обновите записи.`, { chat_id: chatId, message_id: msgId }); } catch {}
       }
     }
   }
@@ -442,7 +477,7 @@ export function setupTelegramBot(): TelegramBot | null {
       return;
     }
 
-    let text = "📝 Последние записи (нажмите 🗑 для удаления):\n\n";
+    let text = "📝 Последние записи:\n\n";
     const inlineButtons: { text: string; callback_data: string }[][] = [];
 
     for (const entry of top) {
@@ -466,8 +501,7 @@ export function setupTelegramBot(): TelegramBot | null {
     bot.sendMessage(
       chatId,
       `👨‍👩‍👧 Код для подключения: ${code}\n\n` +
-      `Передайте этот код второму родителю.\n` +
-      `Второй родитель должен написать боту:\n/join ${code}\n\n` +
+      `Второй родитель пишет боту:\n/join ${code}\n\n` +
       `⏰ Код действителен 30 минут.`,
       mainKeyboard()
     );
@@ -484,18 +518,15 @@ export function setupTelegramBot(): TelegramBot | null {
     const shareData = shareCodes.get(code);
     if (!shareData || shareData.expiresAt < Date.now()) {
       shareCodes.delete(code!);
-      bot.sendMessage(chatId, "❌ Код не найден или истёк. Попросите создать новый через /share.", mainKeyboard());
+      bot.sendMessage(chatId, "❌ Код не найден или истёк.", mainKeyboard());
       return;
     }
 
     const existingMember = await storage.getBabyMemberByChatId(chatId);
     const existingBaby = await storage.getBabyByTelegramChatId(chatId);
-    if (existingBaby && existingBaby.id === shareData.babyId) {
-      bot.sendMessage(chatId, "Вы уже отслеживаете этого ребёнка.", mainKeyboard());
-      return;
-    }
-    if (existingMember && existingMember.babyId === shareData.babyId) {
-      bot.sendMessage(chatId, "Вы уже подключены к этому ребёнку.", mainKeyboard());
+    if ((existingBaby && existingBaby.id === shareData.babyId) ||
+        (existingMember && existingMember.babyId === shareData.babyId)) {
+      bot.sendMessage(chatId, "Вы уже подключены.", mainKeyboard());
       return;
     }
 
@@ -509,8 +540,7 @@ export function setupTelegramBot(): TelegramBot | null {
     const baby = await storage.getBaby(shareData.babyId);
     bot.sendMessage(
       chatId,
-      `✅ Вы подключены к ребёнку: ${baby?.name || "Малыш"}\n\n` +
-      `Теперь оба родителя могут записывать и просматривать данные.`,
+      `✅ Подключено: ${baby?.name || "Малыш"}\n\nОба родителя могут записывать данные.`,
       mainKeyboard()
     );
   });
@@ -524,14 +554,14 @@ export function setupTelegramBot(): TelegramBot | null {
     }
     const baby = await getOrCreateBaby(chatId);
     await storage.updateBaby(baby.id, { name: newName });
-    bot.sendMessage(chatId, `✅ Имя изменено на: ${newName}`, mainKeyboard());
+    bot.sendMessage(chatId, `✅ Имя: ${newName}`, mainKeyboard());
   });
 
   bot.onText(/\/reset_day/, async (msg) => {
     const chatId = String(msg.chat.id);
     bot.sendMessage(
       chatId,
-      "⚠️ Удалить ВСЕ записи за сегодня?\n\nЭто действие нельзя отменить.",
+      "⚠️ Удалить ВСЕ записи за сегодня?",
       {
         reply_markup: {
           inline_keyboard: [
@@ -560,7 +590,7 @@ export function setupTelegramBot(): TelegramBot | null {
     pendingSleeps.delete(chatId);
 
     const total = deletedF + deletedS + deletedD;
-    const text = `🗑 Удалено записей за сегодня: ${total}\n(кормлений: ${deletedF}, снов: ${deletedS}, подгузников: ${deletedD})`;
+    const text = `🗑 Удалено: ${total} (кормлений: ${deletedF}, снов: ${deletedS}, подгузников: ${deletedD})`;
 
     if (msgId) {
       try { await bot.editMessageText(text, { chat_id: chatId, message_id: msgId }); } catch {}
@@ -582,8 +612,8 @@ export function setupTelegramBot(): TelegramBot | null {
       pendingFeedings.set(chatId, feeding.id);
       bot.sendMessage(
         chatId,
-        `🍼 Кормление начато (${typeLabels[typeArg]}) в ${formatTime(new Date())}.`,
-        undoKeyboard("feeding", feeding.id)
+        `🍼 ${typeLabels[typeArg]} в ${formatTime(new Date())}. Нажмите «🛑 Стоп кормление».`,
+        mainKeyboard()
       );
     } else {
       bot.sendMessage(chatId, "Выберите тип кормления:", feedTypeKeyboard());
@@ -604,7 +634,7 @@ export function setupTelegramBot(): TelegramBot | null {
         ...(ml > 0 ? { amountMl: ml } : {}),
       });
       pendingFeedings.delete(chatId);
-      bot.sendMessage(chatId, `✅ Кормление завершено.${ml > 0 ? ` Объём: ${ml} мл` : ""}`, mainKeyboard());
+      bot.sendMessage(chatId, `✅ Кормление завершено.${ml > 0 ? ` ${ml} мл` : ""}`, mainKeyboard());
     } else {
       await handleFeedStop(chatId);
     }
@@ -613,10 +643,10 @@ export function setupTelegramBot(): TelegramBot | null {
   async function handleFeedStop(chatId: string) {
     const feedingId = pendingFeedings.get(chatId);
     if (!feedingId) {
-      bot.sendMessage(chatId, "Нет активного кормления. Сначала нажмите «🍼 Кормление».", mainKeyboard());
+      bot.sendMessage(chatId, "Нет активного кормления.", mainKeyboard());
       return;
     }
-    bot.sendMessage(chatId, "Укажите объём кормления:", feedStopKeyboard());
+    bot.sendMessage(chatId, "Объём кормления:", feedStopKeyboard());
   }
 
   bot.onText(/\/sleep_start(.*)/, async (msg, match) => {
@@ -632,8 +662,8 @@ export function setupTelegramBot(): TelegramBot | null {
       pendingSleeps.set(chatId, sleep.id);
       bot.sendMessage(
         chatId,
-        `😴 Сон начался (${locationLabels[locArg]}) в ${formatTime(new Date())}.`,
-        undoKeyboard("sleep", sleep.id)
+        `😴 ${locationLabels[locArg]} в ${formatTime(new Date())}. Нажмите «☀️ Проснулся(ась)».`,
+        mainKeyboard()
       );
     } else {
       bot.sendMessage(chatId, "Где малыш засыпает?", sleepLocationKeyboard());
@@ -647,7 +677,7 @@ export function setupTelegramBot(): TelegramBot | null {
   async function handleWakeUp(chatId: string) {
     const sleepId = pendingSleeps.get(chatId);
     if (!sleepId) {
-      bot.sendMessage(chatId, "Нет активного сна. Сначала нажмите «😴 Уснул(а)».", mainKeyboard());
+      bot.sendMessage(chatId, "Нет активного сна.", mainKeyboard());
       return;
     }
     const sleep = await storage.getSleep(sleepId);
@@ -656,7 +686,7 @@ export function setupTelegramBot(): TelegramBot | null {
     if (sleep) {
       const durationMs = new Date().getTime() - new Date(sleep.startTime).getTime();
       const durationMin = Math.round(durationMs / 60000);
-      bot.sendMessage(chatId, `☀️ Малыш проснулся!\nДлительность сна: ${formatMinutes(durationMin)}`, mainKeyboard());
+      bot.sendMessage(chatId, `☀️ Проснулся! Сон: ${formatMinutes(durationMin)}`, mainKeyboard());
     } else {
       bot.sendMessage(chatId, "☀️ Сон завершён.", mainKeyboard());
     }
@@ -674,8 +704,8 @@ export function setupTelegramBot(): TelegramBot | null {
       });
       bot.sendMessage(
         chatId,
-        `🧷 Подгузник записан (${diaperLabels[typeArg]}) в ${formatTime(new Date())}.`,
-        undoKeyboard("diaper", diaper.id)
+        `🧷 ${diaperLabels[typeArg]} в ${formatTime(new Date())}.`,
+        mainKeyboard()
       );
     } else {
       bot.sendMessage(chatId, "Тип подгузника:", diaperTypeKeyboard());
@@ -716,10 +746,10 @@ export function setupTelegramBot(): TelegramBot | null {
 
     bot.sendMessage(
       chatId,
-      `📋 Сводка за сегодня (${baby.name}):\n\n` +
+      `📋 Сводка (${baby.name}):\n\n` +
       `🍼 Кормления: ${todayFeedings.length}${totalMl > 0 ? ` (${totalMl} мл)` : ""}\n` +
-      `😴 Сон: ${formatMinutes(sleepMin)} (${todaySleeps.length} периодов)\n` +
-      `🧷 Подгузники: ${todayDiapers.length} (мокрых: ${wetCount}, грязных: ${dirtyCount})` +
+      `😴 Сон: ${formatMinutes(sleepMin)} (${todaySleeps.length})\n` +
+      `🧷 Подгузники: ${todayDiapers.length} (мокр: ${wetCount}, гряз: ${dirtyCount})` +
       statusLine,
       mainKeyboard()
     );
@@ -780,13 +810,11 @@ export function setupTelegramBot(): TelegramBot | null {
 
     bot.sendMessage(
       chatId,
-      `📊 Статистика за неделю (${baby.name}):\n\n` +
-      `🍼 Кормления: ${weekFeedings.length} (~${feedingsPerDay}/день)\n` +
-      `   Ср. длительность: ${formatMinutes(avgFeedMin)}\n` +
-      `   Ср. интервал: ${formatMinutes(avgInterval)}\n\n` +
-      `😴 Сон: ${weekSleeps.length} периодов\n` +
-      `   Ср. длительность: ${formatMinutes(avgSleepMin)}\n\n` +
-      `🧷 Подгузники: ${weekDiapers.length} (~${diapersPerDay}/день)`,
+      `📊 Неделя (${baby.name}):\n\n` +
+      `🍼 ${weekFeedings.length} (~${feedingsPerDay}/д)\n` +
+      `   Ср: ${formatMinutes(avgFeedMin)}, интервал: ${formatMinutes(avgInterval)}\n\n` +
+      `😴 ${weekSleeps.length} снов, ср: ${formatMinutes(avgSleepMin)}\n\n` +
+      `🧷 ${weekDiapers.length} (~${diapersPerDay}/д)`,
       mainKeyboard()
     );
   }
