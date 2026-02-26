@@ -128,7 +128,7 @@ function formatMinutes(minutes: number): string {
 }
 
 function formatTime(date: Date): string {
-  return date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" });
+  return date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Yekaterinburg" });
 }
 
 function generateShareCode(): string {
