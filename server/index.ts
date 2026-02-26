@@ -1,6 +1,5 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
-import { serveStatic } from "./static";
 import { createServer } from "http";
 import { setupTelegramBot } from "./telegram";
 import path from "path";
@@ -23,28 +22,10 @@ app.get("/api/health", (_req, res) => {
 
 if (process.env.NODE_ENV === "production") {
   const distPath = path.resolve(__dirname, "public");
-  const indexPath = path.resolve(distPath, "index.html");
   if (fs.existsSync(distPath)) {
     app.use(express.static(distPath, { index: "index.html" }));
   }
 }
-
-export function log(message: string, source = "express") {
-  const formattedTime = new Date().toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true,
-  });
-  console.log(`${formattedTime} [${source}] ${message}`);
-}
-
-httpServer.listen(
-  { port, host: "0.0.0.0", reusePort: true },
-  () => {
-    log(`serving on port ${port}`);
-  },
-);
 
 app.use(
   express.json({
@@ -55,6 +36,16 @@ app.use(
 );
 
 app.use(express.urlencoded({ extended: false }));
+
+export function log(message: string, source = "express") {
+  const formattedTime = new Date().toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+  console.log(`${formattedTime} [${source}] ${message}`);
+}
 
 app.use((req, res, next) => {
   const start = Date.now();
@@ -80,6 +71,13 @@ app.use((req, res, next) => {
 
   next();
 });
+
+httpServer.listen(
+  { port, host: "0.0.0.0", reusePort: true },
+  () => {
+    log(`serving on port ${port}`);
+  },
+);
 
 (async () => {
   await registerRoutes(httpServer, app);
@@ -108,5 +106,8 @@ app.use((req, res, next) => {
   }
 
   log("App fully initialized");
-  setupTelegramBot();
+
+  setTimeout(() => {
+    setupTelegramBot();
+  }, 0);
 })();
