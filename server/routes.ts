@@ -8,6 +8,10 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+
   app.get("/api/babies", async (_req, res) => {
     const allBabies = await storage.getBabies();
     res.json(allBabies);
