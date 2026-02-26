@@ -17,6 +17,7 @@ import {
 import { Milk, Moon, Droplets, Clock, TrendingUp, Baby } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 import { ru } from "date-fns/locale";
+import { useBaby } from "@/hooks/use-baby";
 
 function formatTimeAgo(dateStr: string | null | undefined) {
   if (!dateStr) return "\u2014";
@@ -95,32 +96,54 @@ function formatBabyAge(birthDate: string): string {
 }
 
 export default function Dashboard() {
+  const { selectedBaby, selectedBabyId, isLoading: babyLoading } = useBaby();
+
   const { data: dashboard, isLoading: dashLoading } = useQuery<any>({
-    queryKey: ["/api/dashboard"],
+    queryKey: ["/api/dashboard", selectedBabyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/dashboard?babyId=${selectedBabyId}`, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: !!selectedBabyId,
   });
 
-  const { data: feedings, isLoading: feedingsLoading } = useQuery<any[]>({
-    queryKey: ["/api/feedings"],
+  const { data: feedings = [], isLoading: feedingsLoading } = useQuery<any[]>({
+    queryKey: ["/api/feedings", selectedBabyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/feedings?babyId=${selectedBabyId}`, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: !!selectedBabyId,
   });
 
-  const { data: sleeps, isLoading: sleepsLoading } = useQuery<any[]>({
-    queryKey: ["/api/sleeps"],
+  const { data: sleeps = [], isLoading: sleepsLoading } = useQuery<any[]>({
+    queryKey: ["/api/sleeps", selectedBabyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/sleeps?babyId=${selectedBabyId}`, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: !!selectedBabyId,
   });
 
-  const { data: diapers, isLoading: diapersLoading } = useQuery<any[]>({
-    queryKey: ["/api/diapers"],
+  const { data: diapers = [], isLoading: diapersLoading } = useQuery<any[]>({
+    queryKey: ["/api/diapers", selectedBabyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/diapers?babyId=${selectedBabyId}`, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: !!selectedBabyId,
   });
 
-  const { data: babies } = useQuery<any[]>({
-    queryKey: ["/api/babies"],
-  });
-
-  const baby = babies?.[0];
-  const babyAge = baby?.birth_date ? formatBabyAge(baby.birth_date) : null;
+  const baby = selectedBaby;
+  const babyAge = baby?.birthDate ? formatBabyAge(baby.birthDate) : null;
 
   const todayFeedings =
     feedings?.filter((f) => {
-      const d = new Date(f.start_time);
+      const d = new Date(f.startTime);
       const now = new Date();
       return (
         d.getFullYear() === now.getFullYear() &&
@@ -131,7 +154,7 @@ export default function Dashboard() {
 
   const todaySleeps =
     sleeps?.filter((s) => {
-      const d = new Date(s.start_time);
+      const d = new Date(s.startTime);
       const now = new Date();
       return (
         d.getFullYear() === now.getFullYear() &&
@@ -151,19 +174,19 @@ export default function Dashboard() {
       );
     }) ?? [];
 
-  const lastFeeding = feedings?.slice(-1)[0];
-  const lastSleep = sleeps?.filter((s) => s.end_time).slice(-1)[0];
+  const lastFeeding = feedings.length > 0 ? feedings[0] : null;
+  const lastSleep = sleeps?.filter((s) => s.endTime)?.[0] ?? null;
 
   const totalSleepMins = todaySleeps.reduce((acc, s) => {
-    if (s.end_time) {
-      const diff = (new Date(s.end_time).getTime() - new Date(s.start_time).getTime()) / 60000;
+    if (s.endTime) {
+      const diff = (new Date(s.endTime).getTime() - new Date(s.startTime).getTime()) / 60000;
       return acc + diff;
     }
     return acc;
   }, 0);
 
   const feedingBarData = Array.from({ length: 24 }, (_, h) => {
-    const count = todayFeedings.filter((f) => new Date(f.start_time).getHours() === h).length;
+    const count = todayFeedings.filter((f) => new Date(f.startTime).getHours() === h).length;
     return { hour: `${h}:00`, count };
   }).filter((_, i) => {
     const now = new Date().getHours();
@@ -171,8 +194,8 @@ export default function Dashboard() {
   });
 
   const sleepGanttData = todaySleeps.map((s, i) => {
-    const start = new Date(s.start_time);
-    const end = s.end_time ? new Date(s.end_time) : new Date();
+    const start = new Date(s.startTime);
+    const end = s.endTime ? new Date(s.endTime) : new Date();
     const durationMins = (end.getTime() - start.getTime()) / 60000;
     return {
       name: `Сон ${i + 1}`,
@@ -182,42 +205,63 @@ export default function Dashboard() {
     };
   });
 
-  const intervals = feedings
+  const intervals = feedings.length > 1
     ? feedings
-        .slice(-10)
+        .slice(0, 10)
         .map((f, i, arr) => {
           if (i === 0) return null;
           const prev = arr[i - 1];
           const diff =
-            (new Date(f.start_time).getTime() - new Date(prev.start_time).getTime()) / 60000;
-          return diff;
+            (new Date(prev.startTime).getTime() - new Date(f.startTime).getTime()) / 60000;
+          return diff > 0 ? diff : null;
         })
-        .filter(Boolean)
+        .filter(Boolean) as number[]
     : [];
 
   const avgInterval =
     intervals.length > 0
-      ? intervals.reduce((a: any, b: any) => a + b, 0) / intervals.length
+      ? intervals.reduce((a, b) => a + b, 0) / intervals.length
       : null;
 
   const nextFeedingTime =
     lastFeeding && avgInterval
-      ? new Date(new Date(lastFeeding.start_time).getTime() + avgInterval * 60000)
+      ? new Date(new Date(lastFeeding.startTime).getTime() + avgInterval * 60000)
       : null;
 
+  const completedSleeps = todaySleeps.filter((s) => s.endTime);
   const avgSleepDur =
-    todaySleeps.length > 0
-      ? todaySleeps.reduce((acc, s) => {
-          if (s.end_time) {
-            return (
-              acc + (new Date(s.end_time).getTime() - new Date(s.start_time).getTime()) / 60000
-            );
-          }
-          return acc;
-        }, 0) / todaySleeps.filter((s) => s.end_time).length
+    completedSleeps.length > 0
+      ? completedSleeps.reduce((acc, s) => {
+          return acc + (new Date(s.endTime!).getTime() - new Date(s.startTime).getTime()) / 60000;
+        }, 0) / completedSleeps.length
       : null;
 
-  const isLoading = dashLoading || feedingsLoading || sleepsLoading || diapersLoading;
+  const isLoading = babyLoading || dashLoading || feedingsLoading || sleepsLoading || diapersLoading;
+
+  if (babyLoading) {
+    return (
+      <div className="flex flex-col gap-6 p-6">
+        <Skeleton className="h-10 w-48" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-28" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (!selectedBaby) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full gap-4 p-6">
+        <Baby className="w-12 h-12 text-muted-foreground" />
+        <h2 className="text-xl font-semibold">Нет данных</h2>
+        <p className="text-muted-foreground text-center">
+          Начните использовать Telegram бот для отслеживания кормлений и сна.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -240,7 +284,7 @@ export default function Dashboard() {
           title="Кормления"
           value={isLoading ? "\u2014" : todayFeedings.length}
           subtitle={
-            lastFeeding ? `Последнее ${formatTimeAgo(lastFeeding.start_time)}` : undefined
+            lastFeeding ? `Последнее ${formatTimeAgo(lastFeeding.startTime)}` : undefined
           }
           icon={Milk}
           isLoading={isLoading}
@@ -251,7 +295,7 @@ export default function Dashboard() {
           value={isLoading ? "\u2014" : formatDuration(totalSleepMins)}
           subtitle={
             lastSleep
-              ? `Последний сон закончился ${formatTimeAgo(lastSleep.end_time)}`
+              ? `Последний сон закончился ${formatTimeAgo(lastSleep.endTime)}`
               : undefined
           }
           icon={Moon}
@@ -260,7 +304,7 @@ export default function Dashboard() {
         />
         <StatCard
           title="Посл. кормление"
-          value={isLoading ? "\u2014" : formatTimeAgo(lastFeeding?.start_time)}
+          value={isLoading ? "\u2014" : formatTimeAgo(lastFeeding?.startTime)}
           icon={Clock}
           isLoading={isLoading}
           testId="text-last-feeding"
@@ -418,7 +462,7 @@ export default function Dashboard() {
           {feedingsLoading || sleepsLoading ? (
             <Skeleton className="h-48 w-full" />
           ) : (
-            <WeeklyChart feedings={feedings ?? []} sleeps={sleeps ?? []} />
+            <WeeklyChart feedings={feedings} sleeps={sleeps} />
           )}
         </CardContent>
       </Card>
@@ -450,7 +494,7 @@ function WeeklyChart({ feedings, sleeps }: { feedings: any[]; sleeps: any[] }) {
 
   const data = days.map((day) => {
     const dayFeedings = feedings.filter((f) => {
-      const fd = new Date(f.start_time);
+      const fd = new Date(f.startTime);
       return (
         fd.getFullYear() === day.getFullYear() &&
         fd.getMonth() === day.getMonth() &&
@@ -458,7 +502,7 @@ function WeeklyChart({ feedings, sleeps }: { feedings: any[]; sleeps: any[] }) {
       );
     });
     const daySleeps = sleeps.filter((s) => {
-      const sd = new Date(s.start_time);
+      const sd = new Date(s.startTime);
       return (
         sd.getFullYear() === day.getFullYear() &&
         sd.getMonth() === day.getMonth() &&
@@ -466,9 +510,9 @@ function WeeklyChart({ feedings, sleeps }: { feedings: any[]; sleeps: any[] }) {
       );
     });
     const sleepHrs = daySleeps.reduce((acc, s) => {
-      if (s.end_time) {
+      if (s.endTime) {
         return (
-          acc + (new Date(s.end_time).getTime() - new Date(s.start_time).getTime()) / 3600000
+          acc + (new Date(s.endTime).getTime() - new Date(s.startTime).getTime()) / 3600000
         );
       }
       return acc;

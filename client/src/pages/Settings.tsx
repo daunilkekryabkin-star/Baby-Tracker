@@ -1,4 +1,4 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -17,35 +17,41 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Baby, Save } from "lucide-react";
+import { useBaby } from "@/hooks/use-baby";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const babySchema = z.object({
   name: z.string().min(1, "Имя обязательно"),
-  birth_date: z.string().min(1, "Дата рождения обязательна"),
-  telegram_chat_id: z.string().optional(),
+  birthDate: z.string().min(1, "Дата рождения обязательна"),
+  telegramChatId: z.string().optional(),
 });
 
 type BabyFormValues = z.infer<typeof babySchema>;
 
 export default function Settings() {
   const { toast } = useToast();
-  const { data: babies = [], isLoading } = useQuery<any[]>({
-    queryKey: ["/api/babies"],
-  });
+  const { babies, selectedBaby, selectedBabyId, setSelectedBabyId, isLoading } = useBaby();
 
-  const baby = babies[0];
+  const baby = selectedBaby;
 
   const form = useForm<BabyFormValues>({
     resolver: zodResolver(babySchema),
     defaultValues: {
       name: "",
-      birth_date: "",
-      telegram_chat_id: "",
+      birthDate: "",
+      telegramChatId: "",
     },
     values: baby
       ? {
           name: baby.name ?? "",
-          birth_date: baby.birth_date ? baby.birth_date.slice(0, 10) : "",
-          telegram_chat_id: baby.telegram_chat_id ?? "",
+          birthDate: baby.birthDate ? baby.birthDate.slice(0, 10) : "",
+          telegramChatId: baby.telegramChatId ?? "",
         }
       : undefined,
   });
@@ -81,6 +87,31 @@ export default function Settings() {
         <h1 className="text-2xl font-bold">Настройки</h1>
         <p className="text-sm text-muted-foreground">Профиль ребёнка и параметры</p>
       </div>
+
+      {babies.length > 1 && (
+        <Card className="max-w-lg">
+          <CardHeader>
+            <CardTitle className="text-base">Выбор ребёнка</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Select
+              value={String(selectedBabyId ?? "")}
+              onValueChange={(v) => setSelectedBabyId(Number(v))}
+            >
+              <SelectTrigger data-testid="select-baby">
+                <SelectValue placeholder="Выберите ребёнка" />
+              </SelectTrigger>
+              <SelectContent>
+                {babies.map((b) => (
+                  <SelectItem key={b.id} value={String(b.id)} data-testid={`option-baby-${b.id}`}>
+                    {b.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CardContent>
+        </Card>
+      )}
 
       <Card className="max-w-lg">
         <CardHeader>
@@ -119,7 +150,7 @@ export default function Settings() {
                 />
                 <FormField
                   control={form.control}
-                  name="birth_date"
+                  name="birthDate"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Дата рождения</FormLabel>
@@ -132,7 +163,7 @@ export default function Settings() {
                 />
                 <FormField
                   control={form.control}
-                  name="telegram_chat_id"
+                  name="telegramChatId"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Telegram Chat ID</FormLabel>
@@ -170,7 +201,7 @@ export default function Settings() {
         <CardContent>
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
-              Используйте Telegram бот для отслеживания кормлений и сна на ходу. Укажите Telegram Chat ID выше, чтобы связать аккаунт.
+              Используйте Telegram бот для отслеживания кормлений и сна на ходу.
             </p>
             <div className="flex flex-col gap-2">
               <div className="text-sm font-medium">Доступные команды</div>

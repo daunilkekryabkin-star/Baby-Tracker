@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Milk, Moon, Droplets, Baby } from "lucide-react";
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
+import { useBaby } from "@/hooks/use-baby";
 
 const PAGE_SIZE = 20;
 
@@ -70,8 +71,8 @@ function FeedingRow({ feeding, index }: { feeding: any; index: number }) {
             {typeLabels[feeding.type] ?? feeding.type ?? "Кормление"}
           </div>
           <div className="text-xs text-muted-foreground">
-            {formatDate(feeding.start_time)}
-            {feeding.end_time && ` \u2014 ${formatTime(feeding.end_time)}`}
+            {formatDate(feeding.startTime)}
+            {feeding.endTime && ` \u2014 ${formatTime(feeding.endTime)}`}
           </div>
           {feeding.notes && (
             <div className="text-xs text-muted-foreground mt-0.5">{feeding.notes}</div>
@@ -82,11 +83,11 @@ function FeedingRow({ feeding, index }: { feeding: any; index: number }) {
         <Badge variant="secondary" data-testid={`badge-feeding-type-${feeding.id ?? index}`}>
           {typeLabels[feeding.type] ?? feeding.type ?? "\u2014"}
         </Badge>
-        {feeding.amount_ml && (
-          <span className="text-xs text-muted-foreground">{feeding.amount_ml} мл</span>
+        {feeding.amountMl && (
+          <span className="text-xs text-muted-foreground">{feeding.amountMl} мл</span>
         )}
         <span className="text-xs text-muted-foreground">
-          {formatDuration(feeding.start_time, feeding.end_time)}
+          {formatDuration(feeding.startTime, feeding.endTime)}
         </span>
       </div>
     </div>
@@ -104,8 +105,8 @@ function SleepRow({ sleep, index }: { sleep: any; index: number }) {
         <div>
           <div className="text-sm font-medium">Сон</div>
           <div className="text-xs text-muted-foreground">
-            {formatDate(sleep.start_time)}
-            {sleep.end_time && ` \u2014 ${formatTime(sleep.end_time)}`}
+            {formatDate(sleep.startTime)}
+            {sleep.endTime && ` \u2014 ${formatTime(sleep.endTime)}`}
           </div>
           {sleep.notes && (
             <div className="text-xs text-muted-foreground mt-0.5">{sleep.notes}</div>
@@ -119,7 +120,7 @@ function SleepRow({ sleep, index }: { sleep: any; index: number }) {
           </Badge>
         )}
         <span className="text-xs text-muted-foreground">
-          {formatDuration(sleep.start_time, sleep.end_time)}
+          {formatDuration(sleep.startTime, sleep.endTime)}
         </span>
       </div>
     </div>
@@ -217,24 +218,44 @@ function PaginatedList<T>({
 }
 
 export default function History() {
+  const { selectedBabyId } = useBaby();
+
   const { data: feedings = [], isLoading: feedingsLoading } = useQuery<any[]>({
-    queryKey: ["/api/feedings"],
+    queryKey: ["/api/feedings", selectedBabyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/feedings?babyId=${selectedBabyId}`, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: !!selectedBabyId,
   });
 
   const { data: sleeps = [], isLoading: sleepsLoading } = useQuery<any[]>({
-    queryKey: ["/api/sleeps"],
+    queryKey: ["/api/sleeps", selectedBabyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/sleeps?babyId=${selectedBabyId}`, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: !!selectedBabyId,
   });
 
   const { data: diapers = [], isLoading: diapersLoading } = useQuery<any[]>({
-    queryKey: ["/api/diapers"],
+    queryKey: ["/api/diapers", selectedBabyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/diapers?babyId=${selectedBabyId}`, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: !!selectedBabyId,
   });
 
   const sortedFeedings = [...feedings].sort(
-    (a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime()
+    (a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()
   );
 
   const sortedSleeps = [...sleeps].sort(
-    (a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime()
+    (a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()
   );
 
   const sortedDiapers = [...diapers].sort(

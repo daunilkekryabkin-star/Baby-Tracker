@@ -20,70 +20,46 @@ client/src/
   components/
     app-sidebar.tsx  – Боковая навигация
     ThemeToggle.tsx  – Переключатель тёмной/светлой темы
+  hooks/
+    use-baby.tsx    – BabyProvider контекст + useBaby хук для выбора ребёнка
 
 server/
   index.ts      – Точка входа, запуск Express + Telegram бота
-  routes.ts     – API эндпоинты (/api/babies, /api/feedings, /api/sleeps, /api/diapers, /api/growth, /api/dashboard)
+  routes.ts     – API эндпоинты
   storage.ts    – PostgresStorage с Drizzle ORM
   telegram.ts   – Telegram бот (polling)
+  static.ts     – Подача статики в production
 
 shared/
   schema.ts     – Drizzle схема: babies, feedings, sleeps, diapers, growth_records, baby_members
 ```
 
+## Важные детали
+
+- **BabyProvider**: React Context для выбора ребёнка. Все страницы используют `useBaby()` для получения `selectedBabyId` и передают его в API-запросы как `?babyId=X`.
+- **API возвращает camelCase**: Drizzle ORM использует JS-имена полей (startTime, endTime, birthDate и т.д.), НЕ snake_case.
+- **Timezone**: Asia/Yekaterinburg (UTC+5) для всех временных меток в боте.
+- **Бот работает в dev и production**: ранее был ограничен только production, теперь стартует всегда.
+- **Healthcheck**: `/api/health` и `/` (через static serving) отвечают 200 мгновенно.
+- **Deployment**: VM target (для 24/7 бота). publicDir в .replit пока невозможно убрать через API, но сервер обрабатывает все запросы через Express.
+
 ## API
 
+Все GET-запросы с данными требуют `?babyId=X`:
 - `GET/POST /api/babies` – Список/создание профилей детей
 - `GET/PATCH /api/babies/:id` – Просмотр/обновление профиля
-- `GET/POST /api/feedings` – Кормления (с фильтрацией по дате)
-- `DELETE /api/feedings/:id` – Удаление кормления
-- `GET /api/feedings/stats` – Статистика кормлений
-- `GET/POST /api/sleeps` – Сны
-- `DELETE /api/sleeps/:id` – Удаление сна
-- `GET /api/sleeps/stats` – Статистика сна
-- `GET/POST /api/diapers` – Подгузники
-- `DELETE /api/diapers/:id` – Удаление подгузника
-- `GET/POST /api/growth` – Записи роста
-- `GET /api/dashboard?babyId=` – Агрегированная статистика для дашборда
+- `GET/POST /api/feedings?babyId=X` – Кормления
+- `GET/POST /api/sleeps?babyId=X` – Сны
+- `GET/POST /api/diapers?babyId=X` – Подгузники
+- `GET/POST /api/growth?babyId=X` – Записи роста
+- `GET /api/dashboard?babyId=X` – Агрегированная статистика
 
 ## Telegram бот
 
-Основные команды:
-- `/start` – Приветствие и создание профиля
-- `/feed_start [тип]` – Начало кормления (breast_left/breast_right/formula/pumped)
-- `/feed_stop [мл]` – Конец кормления (опционально — количество мл)
-- `/sleep_start [место]` – Ребёнок заснул (crib/stroller/arms/other)
-- `/wake_up` – Ребёнок проснулся
-- `/diaper [тип]` – Смена подгузника (wet/dirty/both)
-- `/today` – Сводка за сегодня
-- `/stats` – Статистика за неделю
-
-Совместный доступ:
-- `/share` – Получить код для подключения второго родителя
-- `/join КОД` – Подключиться к ребёнку по коду
-
-Управление данными:
-- `/rename ИМЯ` – Переименовать ребёнка
-- `/reset_day` – Сбросить все записи за сегодня (с подтверждением)
-- Кнопка «📝 Записи» – Просмотр последних записей с возможностью удаления
-- Кнопка «❌ Отменить» после каждого действия
-
-Клавиатура: 8 кнопок в 4 строки (кормление, сон, подгузник, сводка, статистика, записи).
-Inline-клавиатуры: выбор типа кормления, места сна, типа подгузника, объёма в мл.
-
-## Многопользовательский режим
-
-Таблица `baby_members` связывает несколько telegram chat ID с одним ребёнком.
-Один родитель делает `/share` → код. Второй `/join КОД` → подключается.
-`getBabyByTelegramChatId()` проверяет и babies.telegramChatId, и baby_members.
+Основные кнопки и команды — всё на русском.
+Многопользовательский режим через `/share` + `/join КОД`.
 
 ## Переменные окружения
 
 - `DATABASE_URL` – PostgreSQL строка подключения (авто)
 - `TELEGRAM_BOT_TOKEN` – Токен бота от @BotFather
-
-## Запуск
-
-```
-npm run dev
-```

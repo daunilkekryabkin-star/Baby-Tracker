@@ -132,11 +132,6 @@ export function setupTelegramBot(): TelegramBot | null {
     return null;
   }
 
-  if (process.env.NODE_ENV !== "production") {
-    log("Skipping bot in dev mode (runs only in production deployment)", "telegram");
-    return null;
-  }
-
   const bot = new TelegramBot(token, { polling: true });
   log("Telegram bot started", "telegram");
 

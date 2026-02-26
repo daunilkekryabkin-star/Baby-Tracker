@@ -15,6 +15,7 @@ import {
 import { TrendingUp, Baby } from "lucide-react";
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
+import { useBaby } from "@/hooks/use-baby";
 
 function EmptyState({ message }: { message: string }) {
   return (
@@ -26,8 +27,16 @@ function EmptyState({ message }: { message: string }) {
 }
 
 export default function Growth() {
+  const { selectedBabyId } = useBaby();
+
   const { data: growth = [], isLoading } = useQuery<any[]>({
-    queryKey: ["/api/growth"],
+    queryKey: ["/api/growth", selectedBabyId],
+    queryFn: async () => {
+      const res = await fetch(`/api/growth?babyId=${selectedBabyId}`, { credentials: "include" });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      return res.json();
+    },
+    enabled: !!selectedBabyId,
   });
 
   const sorted = [...growth].sort(
@@ -36,9 +45,9 @@ export default function Growth() {
 
   const chartData = sorted.map((r) => ({
     date: format(new Date(r.date), "d MMM", { locale: ru }),
-    weight: r.weight_g ? r.weight_g / 1000 : null,
-    height: r.height_cm ?? null,
-    head: r.head_cm ?? null,
+    weight: r.weightG ? r.weightG / 1000 : null,
+    height: r.heightCm ?? null,
+    head: r.headCm ?? null,
   }));
 
   const latest = sorted[sorted.length - 1];
@@ -62,7 +71,7 @@ export default function Growth() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="text-latest-weight">
-                {latest.weight_g ? `${(latest.weight_g / 1000).toFixed(2)} кг` : "\u2014"}
+                {latest.weightG ? `${(latest.weightG / 1000).toFixed(2)} кг` : "\u2014"}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 {format(new Date(latest.date), "d MMMM yyyy", { locale: ru })}
@@ -77,7 +86,7 @@ export default function Growth() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="text-latest-height">
-                {latest.height_cm ? `${latest.height_cm} см` : "\u2014"}
+                {latest.heightCm ? `${latest.heightCm} см` : "\u2014"}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 {format(new Date(latest.date), "d MMMM yyyy", { locale: ru })}
@@ -92,7 +101,7 @@ export default function Growth() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="text-latest-head">
-                {latest.head_cm ? `${latest.head_cm} см` : "\u2014"}
+                {latest.headCm ? `${latest.headCm} см` : "\u2014"}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 {format(new Date(latest.date), "d MMMM yyyy", { locale: ru })}
@@ -236,19 +245,19 @@ export default function Growth() {
                     )}
                   </div>
                   <div className="flex gap-2 flex-wrap">
-                    {r.weight_g && (
+                    {r.weightG && (
                       <Badge variant="secondary" data-testid={`badge-weight-${r.id ?? i}`}>
-                        {(r.weight_g / 1000).toFixed(2)} кг
+                        {(r.weightG / 1000).toFixed(2)} кг
                       </Badge>
                     )}
-                    {r.height_cm && (
+                    {r.heightCm && (
                       <Badge variant="secondary" data-testid={`badge-height-${r.id ?? i}`}>
-                        {r.height_cm} см
+                        {r.heightCm} см
                       </Badge>
                     )}
-                    {r.head_cm && (
+                    {r.headCm && (
                       <Badge variant="secondary" data-testid={`badge-head-${r.id ?? i}`}>
-                        Голова: {r.head_cm} см
+                        Голова: {r.headCm} см
                       </Badge>
                     )}
                   </div>
