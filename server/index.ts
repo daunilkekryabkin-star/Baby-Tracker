@@ -13,21 +13,20 @@ declare module "http" {
   }
 }
 
+const port = parseInt(process.env.PORT || "5000", 10);
+
+let appReady = false;
+
+app.get("/", (req, res, next) => {
+  if (!appReady) {
+    return res.status(200).send("OK");
+  }
+  next();
+});
+
 app.get("/api/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
-
-if (process.env.NODE_ENV === "production") {
-  app.get("/", (_req, res, next) => {
-    const fs = require("fs");
-    const path = require("path");
-    const indexPath = path.resolve(__dirname, "public", "index.html");
-    if (fs.existsSync(indexPath)) {
-      return next();
-    }
-    res.status(200).json({ status: "ok" });
-  });
-}
 
 app.use(
   express.json({
@@ -76,7 +75,16 @@ app.use((req, res, next) => {
   next();
 });
 
-const port = parseInt(process.env.PORT || "5000", 10);
+httpServer.listen(
+  {
+    port,
+    host: "0.0.0.0",
+    reusePort: true,
+  },
+  () => {
+    log(`serving on port ${port}`);
+  },
+);
 
 (async () => {
   await registerRoutes(httpServer, app);
@@ -101,15 +109,8 @@ const port = parseInt(process.env.PORT || "5000", 10);
     await setupVite(httpServer, app);
   }
 
-  httpServer.listen(
-    {
-      port,
-      host: "0.0.0.0",
-      reusePort: true,
-    },
-    () => {
-      log(`serving on port ${port}`);
-      setupTelegramBot();
-    },
-  );
+  appReady = true;
+  log("App fully initialized");
+
+  setupTelegramBot();
 })();
