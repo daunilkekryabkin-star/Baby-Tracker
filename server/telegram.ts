@@ -237,7 +237,9 @@ export function setupTelegramBot(): TelegramBot | null {
     const data = query.data;
     if (!chatId || !data) return;
 
-    await bot.answerCallbackQuery(query.id);
+    try { await bot.answerCallbackQuery(query.id); } catch {}
+
+    try {
 
     if (data.startsWith("feed_")) {
       const type = data.replace("feed_", "");
@@ -322,6 +324,10 @@ export function setupTelegramBot(): TelegramBot | null {
       if (msgId) {
         try { await bot.editMessageText("Сброс отменён.", { chat_id: chatId, message_id: msgId }); } catch {}
       }
+    }
+
+    } catch (err: any) {
+      log(`Callback error: ${err.message}`, "telegram");
     }
   });
 
@@ -787,6 +793,14 @@ export function setupTelegramBot(): TelegramBot | null {
 
   bot.on("polling_error", (error) => {
     log(`Polling error: ${error.message}`, "telegram");
+  });
+
+  bot.on("error", (error) => {
+    log(`Bot error: ${error.message}`, "telegram");
+  });
+
+  process.on("unhandledRejection", (reason: any) => {
+    log(`Unhandled rejection: ${reason?.message || reason}`, "telegram");
   });
 
   return bot;
