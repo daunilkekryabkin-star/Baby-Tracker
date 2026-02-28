@@ -108,6 +108,6 @@ httpServer.listen(
   log("App fully initialized");
 
   setTimeout(() => {
-    setupTelegramBot();
+    setupTelegramBot(app);
   }, 0);
 })();

@@ -125,15 +125,50 @@ function generateShareCode(): string {
   return crypto.randomBytes(3).toString("hex").toUpperCase();
 }
 
-export function setupTelegramBot(): TelegramBot | null {
+export function setupTelegramBot(app?: import("express").Express): TelegramBot | null {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) {
     log("TELEGRAM_BOT_TOKEN not set, bot disabled", "telegram");
     return null;
   }
 
-  const bot = new TelegramBot(token, { polling: true });
-  log("Telegram bot started", "telegram");
+  const isProduction = process.env.NODE_ENV === "production";
+
+  let bot: TelegramBot;
+
+  if (isProduction && app) {
+    bot = new TelegramBot(token, { polling: false });
+
+    const webhookPath = `/api/telegram-webhook-${token.slice(-10)}`;
+
+    app.post(webhookPath, (req, res) => {
+      bot.processUpdate(req.body);
+      res.sendStatus(200);
+    });
+
+    const deploymentUrl = process.env.REPLIT_DEPLOYMENT_URL
+      || process.env.REPLIT_DEV_DOMAIN
+      || "";
+
+    if (deploymentUrl) {
+      const fullUrl = deploymentUrl.startsWith("http")
+        ? `${deploymentUrl}${webhookPath}`
+        : `https://${deploymentUrl}${webhookPath}`;
+
+      bot.setWebHook(fullUrl).then(() => {
+        log(`Webhook set: ${fullUrl}`, "telegram");
+      }).catch((err) => {
+        log(`Failed to set webhook: ${err.message}`, "telegram");
+      });
+    } else {
+      log("No deployment URL found, webhook not set", "telegram");
+    }
+
+    log("Telegram bot started (webhook mode)", "telegram");
+  } else {
+    bot = new TelegramBot(token, { polling: true });
+    log("Telegram bot started (polling mode)", "telegram");
+  }
 
   async function getOrCreateBaby(chatId: string, chatName?: string) {
     let baby = await storage.getBabyByTelegramChatId(chatId);
